@@ -9,6 +9,25 @@ import { useAuthStore } from '../../store/authStore';
 import { ROLES } from '../../constants/rolePermissions';
 import { FolderOpen, CheckSquare, Download, Sparkles, ArrowLeft, FileText, CheckCircle2, DollarSign, User, Shield, Eye, X } from 'lucide-react';
 
+const isCounselingDoc = (doc) => {
+  const pId = (doc?.providerId || '').toLowerCase();
+  const pName = (doc?.providerName || '').toLowerCase();
+  const dName = (doc?.name || '').toLowerCase();
+  const dType = (doc?.type || doc?.documentType || '').toLowerCase();
+  return (
+    pId === 'prov-counselor' ||
+    pName.includes('counselor') ||
+    pName.includes('counseling') ||
+    pName.includes('behavioral') ||
+    pName.includes('hope') ||
+    dName.includes('counselor') ||
+    dName.includes('counseling') ||
+    dName.includes('behavioral health') ||
+    dType.includes('counselor') ||
+    dType.includes('counseling')
+  );
+};
+
 export const PacketBuilderPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryCaseId = searchParams.get('caseId') || 'case-001';
@@ -29,11 +48,13 @@ export const PacketBuilderPage = () => {
   const [isBuilding, setIsBuilding] = useState(false);
   const [packetResult, setPacketResult] = useState(null);
   const [showViewerModal, setShowViewerModal] = useState(false);
-  const [viewerProvider, setViewerProvider] = useState('prov-anik');
   const { addToast } = useUIStore();
   const { currentUser } = useAuthStore();
   const navigate = useNavigate();
 
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
+  const isTherapist = currentUser?.role === ROLES.THERAPIST;
+  const [viewerProvider, setViewerProvider] = useState(() => (isDoctor ? 'prov-josmic' : (isTherapist ? 'prov-counselor' : 'prov-anik')));
   const canViewBilling = [ROLES.SUPER_ADMIN, ROLES.BILLING_STAFF, ROLES.COUNSELOR].includes(currentUser?.role);
 
   // Load cases once on mount
@@ -76,7 +97,8 @@ export const PacketBuilderPage = () => {
         if (Array.isArray(res) && res.length > 0) {
           // Filter to only docs belonging to this case
           const caseDocs = res.filter(d => !d.caseId || d.caseId === selectedCaseId);
-          const finalDocs = caseDocs.length > 0 ? caseDocs : res;
+          const rawDocs = caseDocs.length > 0 ? caseDocs : res;
+          const finalDocs = isDoctor ? rawDocs.filter(d => !isCounselingDoc(d)) : rawDocs;
           setDocs(finalDocs);
           setSelectedIds(finalDocs.map(d => d.id)); // auto-select all
         } else {
@@ -112,7 +134,9 @@ export const PacketBuilderPage = () => {
   const handleBuildPacket = async () => {
     setIsBuilding(true);
     try {
-      const blob = await apiDocumentService.buildPatientPacket(selectedIds, selectedCaseId);
+      const allowedDocIdSet = new Set(docs.filter(d => !(isDoctor && isCounselingDoc(d))).map(d => d.id));
+      const safeSelectedIds = isDoctor ? selectedIds.filter(id => allowedDocIdSet.has(id)) : selectedIds;
+      const blob = await apiDocumentService.buildPatientPacket(safeSelectedIds, selectedCaseId);
       const url = window.URL.createObjectURL(blob);
       setPacketResult({ packetId: `PKT-${Date.now()}`, url });
       addToast(`Master Patient Document Packet generated!`, 'success');
@@ -327,7 +351,9 @@ export const PacketBuilderPage = () => {
                 { id: 'prov-josmic', label: 'FM Health Consult' },
                 { id: 'prov-counselor', label: 'Counselor' },
                 { id: 'prov-general', label: 'Final Treatment Report' }
-              ].map(prov => (
+              ]
+                .filter(prov => !(isDoctor && prov.id === 'prov-counselor') && !(isTherapist && prov.id !== 'prov-counselor'))
+                .map(prov => (
                 <button
                   key={prov.id}
                   onClick={() => setViewerProvider(prov.id)}

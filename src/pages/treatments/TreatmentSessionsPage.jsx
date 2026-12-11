@@ -245,7 +245,7 @@ const ScheduleSessionModal = ({ onClose, onSuccess, editSession }) => {
                   ))}
                 </select>
               </div>
-              <div><label className={labelCls}>Attending Therapist / Provider</label><input className={inputCls} value={form.therapist} onChange={e => set('therapist', e.target.value)} /></div>
+              <div><label className={labelCls}>Attending Counselor / Provider</label><input className={inputCls} value={form.therapist} onChange={e => set('therapist', e.target.value)} /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               <div><label className={labelCls}>Session / Treatment Type *</label><input required className={inputCls} value={form.sessionType} onChange={e => set('sessionType', e.target.value)} /></div>

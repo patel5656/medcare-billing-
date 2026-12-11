@@ -12,6 +12,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { FMLogo } from '../common/FMLogo';
 import { EditProfileModal } from '../modals/EditProfileModal';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 export const TopHeader = () => {
   const { currentUser, logout } = useAuthStore();
@@ -247,7 +248,7 @@ export const TopHeader = () => {
         {/* Role Badge Pill */}
         <div className="hidden md:flex items-center gap-1.5 bg-teal-50 border border-teal-200 text-xs font-semibold px-3 py-1.5 rounded-full text-teal-700 shrink-0 shadow-sm">
           <Shield className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-          <span>Role: {currentUser?.role || 'Super Admin'}</span>
+          <span>Role: {getRoleDisplayLabel(currentUser?.role) || 'Super Admin'}</span>
         </div>
 
         {/* Notifications Trigger & Dropdown */}
@@ -378,7 +379,7 @@ export const TopHeader = () => {
                 {currentUser?.name || 'Sarah Connor'}
               </p>
               <p className="text-[10px] text-teal-600 font-semibold">
-                {currentUser?.role || 'Super Admin'}
+                {getRoleDisplayLabel(currentUser?.role) || 'Super Admin'}
               </p>
             </div>
             <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block shrink-0" />
@@ -388,7 +389,7 @@ export const TopHeader = () => {
             <div className="absolute right-0 mt-2 w-64 bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-4 py-2.5 border-b border-slate-100">
                 <p className="text-sm font-extrabold text-slate-900">{currentUser?.name || 'Staff User'}</p>
-                <p className="text-xs text-teal-600 font-bold">{currentUser?.title || currentUser?.role || 'Super Admin'}</p>
+                <p className="text-xs text-teal-600 font-bold">{currentUser?.title || getRoleDisplayLabel(currentUser?.role) || 'Super Admin'}</p>
                 <p className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">{currentUser?.email}</p>
               </div>
 

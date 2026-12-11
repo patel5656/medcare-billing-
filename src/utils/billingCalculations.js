@@ -1,45 +1,53 @@
 // src/utils/billingCalculations.js
 import { getCachedSettings } from './settingsCache';
 
-export const calculateLineItemBalance = (item) => {
+export const calculateLineTotal = (item) => {
   const charge = Number(item?.charge) || 0;
-  const insPay = Number(item?.insurancePayment) || 0;
-  const patPay = Number(item?.patientPayment) || 0;
-  const othPay = Number(item?.otherPayment) || 0;
-  const adj = Number(item?.adjustment) || Number(item?.adjustments) || 0;
-  
-  const balance = Math.max(0, charge - (insPay + patPay + othPay + adj));
-  return Number(balance.toFixed(2));
+  const units = Math.max(1, parseInt(item?.units, 10) || 1);
+  return Number((Math.round(charge * units * 100) / 100).toFixed(2));
+};
+
+export const calculateLineItemBalance = (item) => {
+  const lineTotalCents = Math.round(calculateLineTotal(item) * 100);
+  const insPayCents = Math.round((Number(item?.insurancePayment ?? item?.payments?.insurance) || 0) * 100);
+  const patPayCents = Math.round((Number(item?.patientPayment ?? item?.payments?.patient) || 0) * 100);
+  const othPayCents = Math.round((Number(item?.otherPayment ?? item?.payments?.other) || 0) * 100);
+  const adjCents = Math.round((Number(item?.adjustment ?? item?.adjustments) || 0) * 100);
+
+  const balanceCents = Math.max(0, lineTotalCents - (insPayCents + patPayCents + othPayCents + adjCents));
+  return Number((balanceCents / 100).toFixed(2));
 };
 
 export const calculateBillLedgerTotals = (serviceLines = []) => {
-  let totalCharges = 0;
-  let totalInsurancePayments = 0;
-  let totalPatientPayments = 0;
-  let totalOtherPayments = 0;
-  let totalAdjustments = 0;
+  let totalChargesCents = 0;
+  let totalInsurancePaymentsCents = 0;
+  let totalPatientPaymentsCents = 0;
+  let totalOtherPaymentsCents = 0;
+  let totalAdjustmentsCents = 0;
 
   serviceLines.forEach(line => {
     if (line.status !== 'VOIDED') {
-      totalCharges += Number(line.charge) || 0;
-      totalInsurancePayments += Number(line.insurancePayment) || 0;
-      totalPatientPayments += Number(line.patientPayment) || 0;
-      totalOtherPayments += Number(line.otherPayment) || 0;
-      totalAdjustments += Number(line.adjustment) || Number(line.adjustments) || 0;
+      const units = Math.max(1, parseInt(line?.units, 10) || 1);
+      const unitCharge = Number(line?.charge) || 0;
+      totalChargesCents += Math.round(unitCharge * units * 100);
+      totalInsurancePaymentsCents += Math.round((Number(line?.insurancePayment ?? line?.payments?.insurance) || 0) * 100);
+      totalPatientPaymentsCents += Math.round((Number(line?.patientPayment ?? line?.payments?.patient) || 0) * 100);
+      totalOtherPaymentsCents += Math.round((Number(line?.otherPayment ?? line?.payments?.other) || 0) * 100);
+      totalAdjustmentsCents += Math.round((Number(line?.adjustment ?? line?.adjustments) || 0) * 100);
     }
   });
 
-  const totalPayments = totalInsurancePayments + totalPatientPayments + totalOtherPayments;
-  const balanceDue = Math.max(0, totalCharges - (totalPayments + totalAdjustments));
+  const totalPaymentsCents = totalInsurancePaymentsCents + totalPatientPaymentsCents + totalOtherPaymentsCents;
+  const balanceDueCents = Math.max(0, totalChargesCents - (totalPaymentsCents + totalAdjustmentsCents));
 
   return {
-    totalCharges: Number(totalCharges.toFixed(2)),
-    totalInsurancePayments: Number(totalInsurancePayments.toFixed(2)),
-    totalPatientPayments: Number(totalPatientPayments.toFixed(2)),
-    totalOtherPayments: Number(totalOtherPayments.toFixed(2)),
-    totalPayments: Number(totalPayments.toFixed(2)),
-    totalAdjustments: Number(totalAdjustments.toFixed(2)),
-    balanceDue: Number(balanceDue.toFixed(2))
+    totalCharges: Number((totalChargesCents / 100).toFixed(2)),
+    totalInsurancePayments: Number((totalInsurancePaymentsCents / 100).toFixed(2)),
+    totalPatientPayments: Number((totalPatientPaymentsCents / 100).toFixed(2)),
+    totalOtherPayments: Number((totalOtherPaymentsCents / 100).toFixed(2)),
+    totalPayments: Number((totalPaymentsCents / 100).toFixed(2)),
+    totalAdjustments: Number((totalAdjustmentsCents / 100).toFixed(2)),
+    balanceDue: Number((balanceDueCents / 100).toFixed(2))
   };
 };
 

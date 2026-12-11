@@ -5,6 +5,8 @@ import { apiCaseService } from '../../services/api/apiCaseService';
 import { apiCptService } from '../../services/api/apiCptService';
 import { apiBillingService } from '../../services/api/apiBillingService';
 import { useUIStore } from '../../store/uiStore';
+import { useAuthStore } from '../../store/authStore';
+import { ROLES } from '../../constants/rolePermissions';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, Save, HeartPulse, Brain, FileText, CheckCircle2, 
@@ -39,6 +41,8 @@ export const CounselorSessionPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useUIStore();
+  const { currentUser } = useAuthStore();
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isAiGenerating, setIsAiGenerating] = useState(false);
@@ -98,6 +102,11 @@ export const CounselorSessionPage = () => {
 
   // Load initial cases and CPT schedule, supporting URL appointmentId, patientId, caseId parameters
   useEffect(() => {
+    if (isDoctor) {
+      navigate('/403', { replace: true });
+      return;
+    }
+
     const searchParams = new URLSearchParams(location.search);
     const paramAptId = searchParams.get('appointmentId');
     const paramPatId = searchParams.get('patientId');
@@ -145,7 +154,7 @@ export const CounselorSessionPage = () => {
         }
       })
       .catch(console.error);
-  }, [location.search]);
+  }, [isDoctor, location.search, navigate]);
 
   // Fetch recorded visits whenever selected case/patient changes
   const loadPatientVisits = async (pId, cId, preferredAptId = null) => {
@@ -437,6 +446,20 @@ export const CounselorSessionPage = () => {
   };
 
   const isLocked = existingNoteObj?.status === 'SIGNED_LOCKED';
+
+  if (isDoctor) {
+    return (
+      <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm max-w-md mx-auto my-12">
+        <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
+        <p className="text-xs text-slate-500">
+          Doctor accounts are restricted from accessing Counseling session documentation.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">

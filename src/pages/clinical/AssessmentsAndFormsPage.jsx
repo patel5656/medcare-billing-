@@ -1,25 +1,76 @@
 // src/pages/clinical/AssessmentsAndFormsPage.jsx
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { UnifiedPacketViewer } from '../../components/packets/UnifiedPacketViewer';
 import { apiCaseService } from '../../services/api/apiCaseService';
 import { useAuthStore } from '../../store/authStore';
 import { Clock, User, ShieldAlert } from 'lucide-react';
 
+const PROVIDER_TO_TAB = {
+  'prov-josmic': 'JOSMIC',
+  'prov-anik': 'ANIK',
+  'prov-davs': 'DAVS',
+  'prov-tpi': 'TPI',
+  'prov-tecar': 'TECAR',
+  'prov-counselor': 'COUNSELOR',
+};
+
+const VALID_TABS = ['JOSMIC', 'ANIK', 'DAVS', 'TPI', 'TECAR', 'COUNSELOR'];
+
 export const AssessmentsAndFormsPage = () => {
   const { currentUser } = useAuthStore();
+  const [searchParams] = useSearchParams();
   const isDoctor = currentUser?.role === 'Doctor';
+  const isTherapist = currentUser?.role === 'Therapist';
 
-  const [activeTab, setActiveTab] = useState(() => (isDoctor ? 'JOSMIC' : 'ANIK'));
+  const getRequestedTab = () => {
+    const paramTab = (searchParams.get('tab') || '').toUpperCase();
+    const paramProvider = (searchParams.get('provider') || '').toLowerCase();
+    if (VALID_TABS.includes(paramTab)) return paramTab;
+    if (PROVIDER_TO_TAB[paramProvider]) return PROVIDER_TO_TAB[paramProvider];
+    return '';
+  };
+
+  const getInitialTab = () => {
+    const requestedTab = getRequestedTab();
+    if (isDoctor) {
+      if (requestedTab === 'COUNSELOR') return 'COUNSELOR';
+      return 'JOSMIC';
+    }
+    if (isTherapist) {
+      if (requestedTab) return requestedTab;
+      return 'COUNSELOR';
+    }
+    if (requestedTab) return requestedTab;
+    return 'ANIK';
+  };
+
+  const [activeTab, setActiveTab] = useState(getInitialTab);
   const [cases, setCases] = useState([]);
   const [selectedCaseId, setSelectedCaseId] = useState('');
   const [isCaseDropdownOpen, setIsCaseDropdownOpen] = useState(false);
 
-  // If Doctor logs in or switches, enforce default active tab to JOSMIC if on a restricted tab
+  // Enforce role-based default tabs and capture direct URL/provider attempts cleanly
   useEffect(() => {
-    if (isDoctor && !['JOSMIC', 'COUNSELOR'].includes(activeTab)) {
-      setActiveTab('JOSMIC');
+    const requestedTab = getRequestedTab();
+    if (isDoctor) {
+      if (requestedTab === 'COUNSELOR') {
+        setActiveTab('COUNSELOR');
+        return;
+      }
+      if (!['JOSMIC', 'COUNSELOR'].includes(activeTab)) {
+        setActiveTab('JOSMIC');
+      }
+      return;
     }
-  }, [isDoctor, activeTab]);
+    if (isTherapist) {
+      if (requestedTab && requestedTab !== activeTab) {
+        setActiveTab(requestedTab);
+      } else if (!VALID_TABS.includes(activeTab)) {
+        setActiveTab('COUNSELOR');
+      }
+    }
+  }, [isDoctor, isTherapist, activeTab, searchParams]);
 
   useEffect(() => {
     apiCaseService.getCases().then(res => {
@@ -32,51 +83,73 @@ export const AssessmentsAndFormsPage = () => {
 
   const selectedCase = cases.find(c => c.id === selectedCaseId) || null;
 
-  // Tab definitions: Doctor sees ONLY Pain Management (JOSMIC) and Counseling (COUNSELOR)
+  // Tab definitions: Doctor sees ONLY MD Consultation (JOSMIC); Therapist sees ONLY Counseling (COUNSELOR)
   const allTabs = [
     {
       id: 'JOSMIC',
       label: 'FM MD Consultation (MD Report)',
       activeCls: 'bg-teal-600 text-white shadow-sm',
       allowedForDoctor: true,
+      allowedForTherapist: false,
     },
     {
       id: 'ANIK',
       label: 'FM Laser Therapy (Assessment & Procedure)',
       activeCls: 'bg-violet-600 text-white shadow-sm',
       allowedForDoctor: false,
+      allowedForTherapist: false,
     },
     {
       id: 'DAVS',
       label: 'Shockwave (ESWT Shockwave Form)',
       activeCls: 'bg-blue-600 text-white shadow-sm',
       allowedForDoctor: false,
+      allowedForTherapist: false,
     },
     {
       id: 'TPI',
       label: 'FM Trigger Point Injection (TPI Form)',
       activeCls: 'bg-amber-600 text-white shadow-sm',
       allowedForDoctor: false,
+      allowedForTherapist: false,
     },
     {
       id: 'TECAR',
       label: 'FM TECAR Therapy (TECAR Form)',
       activeCls: 'bg-rose-600 text-white shadow-sm',
       allowedForDoctor: false,
+      allowedForTherapist: false,
     },
     {
       id: 'COUNSELOR',
       label: 'FM Counseling Center (Forms 1-10)',
       activeCls: 'bg-indigo-600 text-white shadow-sm',
-      allowedForDoctor: true,
+      allowedForDoctor: false,
+      allowedForTherapist: true,
     },
   ];
 
-  const visibleTabs = isDoctor ? allTabs.filter(t => t.allowedForDoctor) : allTabs;
+  const visibleTabs = isDoctor
+    ? allTabs.filter(t => t.allowedForDoctor)
+    : (isTherapist ? allTabs.filter(t => t.allowedForTherapist) : allTabs);
+
+  const renderForbiddenCard = (modalityLabel) => (
+    <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
+      <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+        <ShieldAlert className="w-6 h-6" />
+      </div>
+      <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
+      <p className="text-xs text-slate-500 max-w-md mx-auto">
+        {isTherapist
+          ? `Counselor accounts are restricted to Counseling assessment forms only. Access to ${modalityLabel} is restricted.`
+          : `Doctor accounts are restricted to MD Consultation assessment forms only. Access to ${modalityLabel} is restricted.`}
+      </p>
+    </div>
+  );
 
   return (
-    <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
-      <div className="assessments-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+    <div className="space-y-4 print:space-y-0 print:m-0 print:p-0">
+      <div className="assessments-page-header relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Assessments & Clinical Procedure Forms</h1>
           <p className="text-xs text-slate-500">Provider-specific specialized evaluation and therapy session documentation forms</p>
@@ -119,12 +192,12 @@ export const AssessmentsAndFormsPage = () => {
       </div>
 
       {/* Modality Tabs */}
-      <div className="modality-tabs-bar flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto print:hidden">
+      <div className="modality-tabs-bar relative z-20 flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto print:hidden">
         {visibleTabs.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3.5 py-2 text-xs font-bold rounded-xl transition ${
+            className={`px-3.5 py-2 text-xs font-bold rounded-xl transition shrink-0 whitespace-nowrap cursor-pointer ${
               activeTab === tab.id ? tab.activeCls : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
@@ -135,75 +208,39 @@ export const AssessmentsAndFormsPage = () => {
 
       {/* Content Rendering */}
       {activeTab === 'JOSMIC' && (
-        <UnifiedPacketViewer providerId="prov-josmic" selectedCase={selectedCase} />
+        isTherapist
+          ? renderForbiddenCard('FM MD Consultation')
+          : <UnifiedPacketViewer providerId="prov-josmic" selectedCase={selectedCase} />
       )}
 
       {activeTab === 'COUNSELOR' && (
-        <UnifiedPacketViewer providerId="prov-counselor" selectedCase={selectedCase} />
+        isDoctor
+          ? renderForbiddenCard('FM Counseling Center')
+          : <UnifiedPacketViewer providerId="prov-counselor" selectedCase={selectedCase} />
       )}
 
       {activeTab === 'ANIK' && (
-        isDoctor ? (
-          <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
-            <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Doctor accounts are restricted to MD Consultation and Counseling assessment forms only. Access to FM Laser Therapy is restricted.
-            </p>
-          </div>
-        ) : (
-          <UnifiedPacketViewer providerId="prov-anik" selectedCase={selectedCase} />
-        )
+        (isDoctor || isTherapist)
+          ? renderForbiddenCard('FM Laser Therapy')
+          : <UnifiedPacketViewer providerId="prov-anik" selectedCase={selectedCase} />
       )}
 
       {activeTab === 'DAVS' && (
-        isDoctor ? (
-          <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
-            <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Doctor accounts are restricted to MD Consultation and Counseling assessment forms only. Access to Shockwave is restricted.
-            </p>
-          </div>
-        ) : (
-          <UnifiedPacketViewer providerId="prov-davs" selectedCase={selectedCase} />
-        )
+        (isDoctor || isTherapist)
+          ? renderForbiddenCard('Shockwave')
+          : <UnifiedPacketViewer providerId="prov-davs" selectedCase={selectedCase} />
       )}
 
       {activeTab === 'TPI' && (
-        isDoctor ? (
-          <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
-            <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Doctor accounts are restricted to MD Consultation and Counseling assessment forms only. Access to FM Trigger Point Injections is restricted.
-            </p>
-          </div>
-        ) : (
-          <UnifiedPacketViewer providerId="prov-tpi" selectedCase={selectedCase} />
-        )
+        (isDoctor || isTherapist)
+          ? renderForbiddenCard('FM Trigger Point Injections')
+          : <UnifiedPacketViewer providerId="prov-tpi" selectedCase={selectedCase} />
       )}
 
       {activeTab === 'TECAR' && (
-        isDoctor ? (
-          <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
-            <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Doctor accounts are restricted to MD Consultation and Counseling assessment forms only. Access to FM TECAR Therapy is restricted.
-            </p>
-          </div>
-        ) : (
-          <UnifiedPacketViewer providerId="prov-tecar" selectedCase={selectedCase} />
-        )
+        (isDoctor || isTherapist)
+          ? renderForbiddenCard('FM TECAR Therapy')
+          : <UnifiedPacketViewer providerId="prov-tecar" selectedCase={selectedCase} />
       )}
     </div>
   );

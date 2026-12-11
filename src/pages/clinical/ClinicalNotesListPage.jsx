@@ -9,6 +9,20 @@ import { DeleteConfirmModal } from '../../components/modals/DeleteConfirmModal';
 import { useAuthStore } from '../../store/authStore';
 import { ROLES } from '../../constants/rolePermissions';
 
+const isCounselingNote = (note) => {
+  const pId = (note?.providerId || '').toLowerCase();
+  const nType = (note?.type || note?.noteType || '').toUpperCase();
+  const pName = (note?.providerName || '').toLowerCase();
+  return (
+    pId === 'prov-counselor' ||
+    nType.includes('COUNSEL') ||
+    pName.includes('counselor') ||
+    pName.includes('counseling') ||
+    pName.includes('behavioral') ||
+    pName.includes('hope behavioral')
+  );
+};
+
 export const ClinicalNotesListPage = () => {
   const [notes, setNotes] = useState([]);
   const [showCounselorModal, setShowCounselorModal] = useState(false);
@@ -18,17 +32,20 @@ export const ClinicalNotesListPage = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const navigate = useNavigate();
   const { currentUser } = useAuthStore();
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
 
   const loadNotes = () => {
     const filterObj = {};
     const isFullAccess = [ROLES.SUPER_ADMIN, ROLES.RECEPTIONIST, ROLES.BILLING_STAFF].includes(currentUser?.role);
-    if (!isFullAccess) {
+    const isTherapist = currentUser?.role === ROLES.THERAPIST;
+    if (!isFullAccess && !isTherapist) {
       filterObj.providerId = currentUser?.providerId || currentUser?.id || `prov-${currentUser?.name || 'unknown'}`;
     }
 
     apiClinicalNoteService.getNotes(filterObj).then(res => {
       const raw = Array.isArray(res) ? res : (res?.notes || []);
-      setNotes(raw);
+      const visible = isDoctor ? raw.filter(n => !isCounselingNote(n)) : raw;
+      setNotes(visible);
     }).catch(() => {});
   };
 
@@ -54,6 +71,8 @@ export const ClinicalNotesListPage = () => {
 
   const filteredNotes = useMemo(() => {
     return notes.filter(n => {
+      if (isDoctor && isCounselingNote(n)) return false;
+
       const matchSearch = searchTerm === '' || 
         n.patientName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         n.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -63,7 +82,7 @@ export const ClinicalNotesListPage = () => {
       const matchStatus = statusFilter === 'ALL' || n.status === statusFilter;
       return matchSearch && matchStatus;
     });
-  }, [notes, searchTerm, statusFilter]);
+  }, [notes, searchTerm, statusFilter, isDoctor]);
 
   const signedCount = notes.filter(n => n.status === 'SIGNED' || n.status === 'SIGNED_LOCKED').length;
   const draftCount = notes.filter(n => n.status === 'DRAFT').length;
@@ -77,18 +96,22 @@ export const ClinicalNotesListPage = () => {
           <p className="text-xs text-slate-500">Provider specialized notes, pain management forms, ESWT/Laser procedure forms &amp; AI draft generator</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => navigate('/clinical-notes/counselor-session')}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <Brain className="w-4 h-4 text-emerald-200" /> Full Counselor Session
-          </button>
-          <button
-            onClick={() => setShowCounselorModal(true)}
-            className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <Brain className="w-4 h-4 text-indigo-200" /> Log Counseling Note
-          </button>
+          {!isDoctor && (
+            <>
+              <button
+                onClick={() => navigate('/clinical-notes/counselor-session')}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Brain className="w-4 h-4 text-emerald-200" /> Full Counselor Session
+              </button>
+              <button
+                onClick={() => setShowCounselorModal(true)}
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Brain className="w-4 h-4 text-indigo-200" /> Log Counseling Note
+              </button>
+            </>
+          )}
           <button
             onClick={() => navigate('/clinical-notes/ai-assistant')}
             className="px-3.5 py-2 bg-gradient-to-r from-teal-600 to-blue-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
@@ -260,11 +283,13 @@ export const ClinicalNotesListPage = () => {
       </div>
 
       {/* Counselor Session Modal */}
-      <CounselorSessionModal
-        isOpen={showCounselorModal}
-        onClose={() => setShowCounselorModal(false)}
-        onNoteSaved={() => loadNotes()}
-      />
+      {!isDoctor && (
+        <CounselorSessionModal
+          isOpen={showCounselorModal}
+          onClose={() => setShowCounselorModal(false)}
+          onNoteSaved={() => loadNotes()}
+        />
+      )}
 
       {/* React Delete Confirmation Modal */}
       <DeleteConfirmModal

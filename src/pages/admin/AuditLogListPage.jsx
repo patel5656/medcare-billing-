@@ -5,6 +5,7 @@ import { Activity, ShieldAlert, Download, FileSpreadsheet, Printer, ShieldCheck 
 import { useUIStore } from '../../store/uiStore';
 import { ExportDataModal } from '../../components/common/ExportDataModal';
 import { triggerPrint } from '../../utils/exportUtils';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 export const AuditLogListPage = () => {
   const [logs, setLogs] = useState([]);
@@ -18,7 +19,7 @@ export const AuditLogListPage = () => {
   const auditExportColumns = [
     { key: 'timestamp', label: 'Timestamp (UTC / Local)' },
     { key: 'user', label: 'Authorized User' },
-    { key: 'role', label: 'Security Role' },
+    { key: 'role', label: 'Security Role', formatter: (val) => getRoleDisplayLabel(val) || '' },
     { key: 'action', label: 'Action Code' },
     { key: 'resource', label: 'Target Resource / Entity' },
     { key: 'ipAddress', label: 'IP Address / Session' },
@@ -107,7 +108,7 @@ export const AuditLogListPage = () => {
                   <tr key={log.id} className="hover:bg-slate-50 transition">
                     <td className="p-3.5 font-mono text-slate-500 whitespace-nowrap">{log.timestamp}</td>
                     <td className="p-3.5 font-bold text-slate-900">{log.user}</td>
-                    <td className="p-3.5"><span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded font-bold text-[11px] border border-slate-200">{log.role}</span></td>
+                    <td className="p-3.5"><span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded font-bold text-[11px] border border-slate-200">{getRoleDisplayLabel(log.role)}</span></td>
                     <td className="p-3.5 font-mono text-emerald-700 font-bold">{log.action}</td>
                     <td className="p-3.5 text-slate-800">{log.resource}</td>
                     <td className="p-3.5 font-mono text-slate-500 text-[11px]">{log.ipAddress}</td>

@@ -513,8 +513,9 @@ const PostAdjustmentModal = ({ onClose, onSuccess }) => {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.amount || Number(form.amount) <= 0) {
-      addToast('Please enter a valid adjustment amount.', 'warning');
+    const adjAmount = Number(form.amount);
+    if (!Number.isFinite(adjAmount) || adjAmount === 0) {
+      addToast('Please enter a non-zero adjustment amount (positive to write off, negative to reverse).', 'warning');
       return;
     }
     if (!form.linkedBillId) {
@@ -525,14 +526,22 @@ const PostAdjustmentModal = ({ onClose, onSuccess }) => {
     const maxBalance = selectedStatement?.totals?.balanceDue !== undefined 
       ? Number(selectedStatement.totals.balanceDue) 
       : 0;
+    const totalAdjustments = selectedStatement?.totals?.totalAdjustments !== undefined
+      ? Number(selectedStatement.totals.totalAdjustments)
+      : 0;
 
-    if (maxBalance <= 0) {
-      addToast('This statement has a $0 remaining balance. No further adjustments can be applied.', 'warning');
+    if (adjAmount > 0 && maxBalance <= 0) {
+      addToast('This statement has a $0 remaining balance. Enter a negative amount to reverse a prior adjustment.', 'warning');
       return;
     }
 
-    if (Number(form.amount) > maxBalance) {
-      addToast(`Adjustment amount ($${Number(form.amount).toFixed(2)}) cannot exceed remaining balance ($${maxBalance.toFixed(2)}).`, 'warning');
+    if (adjAmount > 0 && adjAmount > maxBalance) {
+      addToast(`Adjustment amount ($${adjAmount.toFixed(2)}) cannot exceed remaining balance ($${maxBalance.toFixed(2)}).`, 'warning');
+      return;
+    }
+
+    if (adjAmount < 0 && Math.abs(adjAmount) > totalAdjustments) {
+      addToast(`Adjustment reversal ($${Math.abs(adjAmount).toFixed(2)}) cannot exceed total adjustments ($${totalAdjustments.toFixed(2)}).`, 'warning');
       return;
     }
 

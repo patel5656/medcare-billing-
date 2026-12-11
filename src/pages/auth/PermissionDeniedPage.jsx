@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useUIStore } from '../../store/uiStore';
 import { useNavigate } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Users } from 'lucide-react';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 export const PermissionDeniedPage = () => {
   const { currentUser } = useAuthStore();
@@ -25,7 +26,7 @@ export const PermissionDeniedPage = () => {
         <h2 className="text-2xl font-extrabold text-on-surface">403 - Access Restricted</h2>
         
         <p className="text-xs text-on-surface-variant leading-relaxed">
-          Your current role (<strong className="text-secondary-container">{currentUser?.role || 'User'}</strong>) does not have permission to view this section.
+          Your current role (<strong className="text-secondary-container">{getRoleDisplayLabel(currentUser?.role) || 'User'}</strong>) does not have permission to view this section.
         </p>
 
         <div className="p-3 bg-surface-container rounded-lg text-[11px] text-on-surface-variant">

@@ -10,6 +10,8 @@ export const ROLES = {
   BILLING_STAFF: 'Billing Staff',
 };
 
+export const getRoleDisplayLabel = (role) => (role === ROLES.THERAPIST ? 'Counselor' : role);
+
 export const DEMO_ACCOUNTS = [
   {
     id: 'usr-sa',
@@ -41,7 +43,7 @@ export const DEMO_ACCOUNTS = [
     email: 'therapist@example.test',
     name: 'Alex Rivera',
     role: ROLES.THERAPIST,
-    title: 'Lead ESWT & Laser Therapist',
+    title: 'Lead ESWT & Laser Counselor',
     providerId: 'prov-davs',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120',
   },
@@ -84,7 +86,6 @@ export const ROLE_ROUTE_PERMISSIONS = {
     '/clinical-notes/ai-assistant',
     '/clinical-notes/assessments',
     '/clinical-notes/josmic-pain',
-    '/clinical-notes/counselor-session',
     '/clinical-notes/:id',
     '/clinical-notes/:id/edit',
     '/treatments/*',
@@ -96,7 +97,15 @@ export const ROLE_ROUTE_PERMISSIONS = {
     '/patients/*',
     '/cases/*',
     '/appointments/*',
-    '/clinical-notes/*',
+    '/clinical-notes',
+    '/clinical-notes/new',
+    '/clinical-notes/ai-assistant',
+    '/clinical-notes/assessments',
+    '/clinical-notes/davs-eswt',
+    '/clinical-notes/anik-laser',
+    '/clinical-notes/counselor-session',
+    '/clinical-notes/:id',
+    '/clinical-notes/:id/edit',
     '/treatments/*',
     '/documents/*',
     '/settings/*',
@@ -117,11 +126,13 @@ export const ROLE_ROUTE_PERMISSIONS = {
     '/dashboard/billing-staff',
     '/patients/*',
     '/cases/*',
+    '/appointments/*',
+    '/clinical-notes/*',
+    '/treatments/*',
     '/billing/*',
     '/cms-1500/*',
     '/documents/*',
     '/admin/reports/*',
-    '/settings/*',
   ],
 };
 
@@ -155,7 +166,7 @@ export const ROLE_SIDEBAR_NAV = {
       items: [
         { label: 'Dashboard', path: '/dashboard/doctor', icon: 'LayoutDashboard' },
         { label: 'Patients', path: '/patients', icon: 'Users' },
-        { label: 'Accident Cases', path: '/cases', icon: 'FileSpreadsheet' },
+        { label: 'Clinical Cases', path: '/cases', icon: 'FileSpreadsheet' },
         { label: 'Appointments', path: '/appointments/calendar', icon: 'Calendar' },
       ],
     },
@@ -183,7 +194,7 @@ export const ROLE_SIDEBAR_NAV = {
       items: [
         { label: 'Dashboard', path: '/dashboard/therapist', icon: 'LayoutDashboard' },
         { label: 'Patients', path: '/patients', icon: 'Users' },
-        { label: 'Accident Cases', path: '/cases', icon: 'FileSpreadsheet' },
+        { label: 'Clinical Cases', path: '/cases', icon: 'FileSpreadsheet' },
         { label: 'Appointments', path: '/appointments/calendar', icon: 'Calendar' },
       ],
     },
@@ -237,11 +248,22 @@ export const ROLE_SIDEBAR_NAV = {
 
   [ROLES.BILLING_STAFF]: [
     {
-      title: 'CORE MANAGEMENT',
+      title: 'CORE PRACTICE',
       items: [
         { label: 'Dashboard', path: '/dashboard/billing-staff', icon: 'LayoutDashboard' },
         { label: 'Patients', path: '/patients', icon: 'Users' },
-        { label: 'Accident Cases', path: '/cases', icon: 'FileSpreadsheet' },
+        { label: 'Clinical Cases', path: '/cases', icon: 'FileSpreadsheet' },
+        { label: 'Appointments Calendar', path: '/appointments/calendar', icon: 'Calendar' },
+        { label: 'Patient Check-In Queue', path: '/appointments/checkin', icon: 'CheckCircle2' },
+      ],
+    },
+    {
+      title: 'CLINICAL & NOTES',
+      items: [
+        { label: 'Clinical Documentation', path: '/clinical-notes', icon: 'FileText' },
+        { label: 'AI Note Assistant', path: '/clinical-notes/ai-assistant', icon: 'Bot' },
+        { label: 'Assessments & Forms', path: '/clinical-notes/assessments', icon: 'ClipboardList' },
+        { label: 'Treatment Sessions', path: '/treatments', icon: 'Activity' },
       ],
     },
     {
@@ -251,14 +273,15 @@ export const ROLE_SIDEBAR_NAV = {
         { label: 'Provider Bills Ledger', path: '/billing/provider-bills', icon: 'Layers' },
         { label: 'CMS-1500 Claims', path: '/cms-1500', icon: 'FileText' },
         { label: 'Payments & Adjustments', path: '/billing/payments', icon: 'CreditCard' },
-        { label: 'Account Aging', path: '/billing/aging', icon: 'PieChart' },
+        { label: 'Accounts Aging', path: '/billing/aging', icon: 'PieChart' },
       ],
     },
     {
-      title: 'DOCUMENTS & PACKETS',
+      title: 'LEGAL & DOCUMENTS',
       items: [
-        { label: 'Documents', path: '/documents', icon: 'FileSpreadsheet' },
-        { label: 'Patient Packets', path: '/documents/packet-builder', icon: 'Layers' },
+        { label: 'Documents Repository', path: '/documents', icon: 'FileSpreadsheet' },
+        { label: 'Patient Packet Builder', path: '/documents/packet-builder', icon: 'Layers' },
+        { label: 'AI Doctor Note', path: '/documents/ai-doctor-note', icon: 'Bot' },
       ],
     },
     {

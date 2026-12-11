@@ -44,7 +44,7 @@ export const TherapistDashboard = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Therapist Session Dashboard</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Counselor Session Dashboard</h1>
           <p className="text-xs text-slate-500">Assigned ESWT shockwave &amp; Laser treatment sessions execution and parameter logging</p>
         </div>
         <div className="flex items-center gap-2">

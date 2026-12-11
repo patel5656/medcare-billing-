@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useUIStore } from '../../store/uiStore';
 import { X, User, Mail, Briefcase, Camera, Check, Shield, Upload, Image as ImageIcon } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompressor';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 const PRESET_AVATARS = [
   'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=120',
@@ -83,7 +84,7 @@ export const EditProfileModal = ({ isOpen, onClose }) => {
               <User className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-slate-900">{currentUser?.role ? `Edit ${currentUser.role} Profile` : 'Edit Profile'}</h3>
+              <h3 className="text-sm font-black text-slate-900">{currentUser?.role ? `Edit ${getRoleDisplayLabel(currentUser.role)} Profile` : 'Edit Profile'}</h3>
               <p className="text-[10px] text-slate-500">Update your display name, title and avatar photo</p>
             </div>
           </div>
@@ -224,7 +225,7 @@ export const EditProfileModal = ({ isOpen, onClose }) => {
               <Shield className="w-4 h-4 text-teal-600" /> System Role:
             </span>
             <span className="px-2.5 py-0.5 bg-teal-600 text-white font-extrabold text-[10px] rounded-full">
-              {currentUser?.role || 'Super Admin'}
+              {getRoleDisplayLabel(currentUser?.role) || 'Super Admin'}
             </span>
           </div>
 

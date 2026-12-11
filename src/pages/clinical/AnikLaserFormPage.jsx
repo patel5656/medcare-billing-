@@ -123,7 +123,7 @@ export const AnikLaserFormPage = () => {
         providerName: 'FM Laser Therapy',
         type: 'ANIK_LASER',
         title: 'FM Laser Therapy Procedure Form',
-        author: 'Alex Rivera (Lead Therapist)',
+        author: 'Alex Rivera (Lead Counselor)',
         content: formData
       });
       addToast('FM Laser Therapy Procedure Form saved!', 'success');
@@ -271,7 +271,7 @@ export const AnikLaserFormPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-on-surface mb-1">Therapist Clinical Progress Comments</label>
+            <label className="block text-xs font-bold text-on-surface mb-1">Counselor Clinical Progress Comments</label>
             <textarea
               rows={3}
               value={formData.comments}

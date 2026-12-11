@@ -7,7 +7,7 @@ import {
   Activity, ShieldCheck, Lock, Mail, ArrowRight, ArrowLeft, CheckCircle2,
   Zap, Sparkles, Stethoscope, Brain, Building2, Eye, EyeOff, KeyRound, ShieldAlert
 } from 'lucide-react';
-import { DEMO_ACCOUNTS } from '../../constants/rolePermissions';
+import { DEMO_ACCOUNTS, getRoleDisplayLabel } from '../../constants/rolePermissions';
 import { FMLogo } from '../../components/common/FMLogo';
 import { mockAuthService } from '../../services/mock/mockAuthService';
 import clinicBg from '../../assets/medical_clinic_login_bg.png';
@@ -64,7 +64,7 @@ export const LoginPage = () => {
   const handleQuickRoleSelect = (account) => {
     setEmail(account.email);
     setPassword('password123');
-    addToast(`${account.role} credentials filled. Click Sign In to continue.`, 'success');
+    addToast(`${getRoleDisplayLabel(account.role)} credentials filled. Click Sign In to continue.`, 'success');
   };
 
   const handleForgotSubmit = async (e) => {
@@ -282,7 +282,7 @@ export const LoginPage = () => {
                     <div className="min-w-0 flex-1 w-full">
                       <p className="text-[11px] font-bold text-slate-900 truncate group-hover:text-teal-900 leading-tight">{acc.name}</p>
                       <span className={`inline-block mt-0.5 px-1.5 py-0.2 text-[9px] font-extrabold rounded-full border ${ROLE_COLORS[acc.role] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                        {acc.role}
+                        {getRoleDisplayLabel(acc.role)}
                       </span>
                       <p className="text-[9px] text-slate-400 truncate mt-0.5 font-mono hidden sm:block">{acc.email}</p>
                     </div>

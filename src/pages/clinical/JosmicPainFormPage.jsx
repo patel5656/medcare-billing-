@@ -4,8 +4,9 @@ import { apiClinicalNoteService } from '../../services/api/apiClinicalNoteServic
 import { apiPatientService } from '../../services/api/apiPatientService';
 import { useUIStore } from '../../store/uiStore';
 import { useAuthStore } from '../../store/authStore';
+import { ROLES } from '../../constants/rolePermissions';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, FileText, CheckSquare, PenTool } from 'lucide-react';
+import { ArrowLeft, Save, FileText, CheckSquare, PenTool, ShieldAlert } from 'lucide-react';
 
 const PAIN_LOCATIONS = [
   'Neck', 'Chest', 'Head', 'Upper back', 'Middle back', 'Lower back',
@@ -26,13 +27,18 @@ export const JosmicPainFormPage = () => {
   const { addToast } = useUIStore();
   const { currentUser } = useAuthStore();
   const navigate = useNavigate();
+  const isTherapist = currentUser?.role === ROLES.THERAPIST;
 
   useEffect(() => {
+    if (isTherapist) {
+      navigate('/403', { replace: true });
+      return;
+    }
     apiPatientService.getPatients().then(data => {
       setPatients(data);
       if (data.length > 0) setSelectedPatientId(data[0].id);
     }).catch(console.error);
-  }, []);
+  }, [isTherapist, navigate]);
 
   const toggleLocation = (loc) => {
     if (selectedLocations.includes(loc)) {
@@ -74,6 +80,20 @@ export const JosmicPainFormPage = () => {
       setIsLoading(false);
     }
   };
+
+  if (isTherapist) {
+    return (
+      <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm max-w-md mx-auto my-12">
+        <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
+        <p className="text-xs text-slate-500">
+          Counselor accounts are restricted from accessing MD Consultation pain management forms.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

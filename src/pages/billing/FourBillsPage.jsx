@@ -4,7 +4,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { apiBillingService } from '../../services/api/apiBillingService';
 import { apiCaseService } from '../../services/api/apiCaseService';
 import { apiProviderService } from '../../services/api/apiProviderService';
-import { formatCurrency } from '../../utils/billingCalculations';
+import { formatCurrency, calculateLineTotal, calculateBillLedgerTotals } from '../../utils/billingCalculations';
 import { formatStatus } from '../../utils/formatters';
 import { useUIStore } from '../../store/uiStore';
 import { Receipt, PlusCircle, AlertTriangle, ChevronRight, User, Shield, FileText, Lock, ArrowLeft, Building, Stethoscope, DollarSign, Calendar, Layers, Edit3, Trash2, FileSpreadsheet, Filter, X } from 'lucide-react';
@@ -22,7 +22,9 @@ export const FourBillsPage = () => {
   const [showCreateBillModal, setShowCreateBillModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [editingBill, setEditingBill] = useState(null);
-  const [editChargesAmount, setEditChargesAmount] = useState('');
+  const [editingLines, setEditingLines] = useState([]);
+  const [originalLinesSnapshot, setOriginalLinesSnapshot] = useState({});
+  const [isSavingLineEdits, setIsSavingLineEdits] = useState(false);
   const [providersMap, setProvidersMap] = useState({});
   const { addToast, activeProviderFilter, setProviderFilter } = useUIStore();
   const navigate = useNavigate();
@@ -124,29 +126,121 @@ export const FourBillsPage = () => {
   };
 
   const handleOpenEditModal = (bill) => {
+    const isFinalized = ['FINALIZED', 'FINALISED', 'FINALISED_DEMO'].includes(bill.status);
+    if (isFinalized) {
+      addToast('Finalized statements are locked and cannot be edited.', 'warning');
+      return;
+    }
+
+    const sourceLines = Array.isArray(bill.lineItems) && bill.lineItems.length > 0
+      ? bill.lineItems
+      : (Array.isArray(bill.serviceLines) ? bill.serviceLines : []);
+
+    if (sourceLines.length === 0) {
+      addToast('No service lines found on this statement to edit. Import an appointment or open the ledger.', 'warning');
+      return;
+    }
+
+    const mapped = sourceLines.map(l => ({
+      id: l.id,
+      dos: l.dos || l.dateOfService || '',
+      cptCode: l.cptCode || '',
+      description: l.description || '',
+      modifier1: l.modifier1 || '',
+      modifier2: l.modifier2 || '',
+      modifier3: l.modifier3 || '',
+      modifier4: l.modifier4 || '',
+      diagPointer: l.diagPointer || l.diagnosisPointer || 'A',
+      placeOfService: l.placeOfService || '11',
+      units: Math.max(1, parseInt(l.units, 10) || 1),
+      charge: Number(l.charge ?? 0),
+      appointmentId: l.appointmentId || null,
+      appointmentLineIndex: l.appointmentLineIndex ?? null,
+      payments: l.payments || { insurance: 0, patient: 0, other: 0 },
+      adjustments: Number(l.adjustments) || 0
+    }));
+
+    const snap = {};
+    mapped.forEach(m => { snap[m.id] = JSON.stringify(m); });
+    setOriginalLinesSnapshot(snap);
+    setEditingLines(mapped);
     setEditingBill(bill);
-    setEditChargesAmount(bill.totals?.totalCharges || '');
+  };
+
+  const handleUpdateEditingLineField = (idx, field, value) => {
+    setEditingLines(prev => prev.map((line, i) => {
+      if (i !== idx) return line;
+      if (field === 'units') {
+        const parsed = value === '' ? '' : Math.max(1, parseInt(value, 10) || 1);
+        return { ...line, units: parsed };
+      }
+      return { ...line, [field]: value };
+    }));
   };
 
   const handleSaveEditCharges = async (e) => {
     e.preventDefault();
-    if (!editingBill) return;
-    const newCharge = Number(editChargesAmount);
-    if (isNaN(newCharge) || newCharge <= 0) {
-      addToast('Please enter a valid positive charge amount', 'warning');
+    if (!editingBill || editingLines.length === 0) return;
+
+    for (let i = 0; i < editingLines.length; i++) {
+      const l = editingLines[i];
+      if (!String(l.cptCode || '').trim()) {
+        addToast(`Line ${i + 1}: CPT code is required.`, 'warning');
+        return;
+      }
+      const u = parseInt(l.units, 10);
+      if (!Number.isFinite(u) || u < 1) {
+        addToast(`Line ${i + 1} (${l.cptCode}): Units must be at least 1.`, 'warning');
+        return;
+      }
+      const c = Number(l.charge);
+      if (!Number.isFinite(c) || c < 0) {
+        addToast(`Line ${i + 1} (${l.cptCode}): Charge must be 0 or greater.`, 'warning');
+        return;
+      }
+    }
+
+    const changedLines = editingLines.filter(l => {
+      const normalized = { ...l, units: Math.max(1, parseInt(l.units, 10) || 1), charge: Number(l.charge) };
+      return JSON.stringify(normalized) !== originalLinesSnapshot[l.id];
+    });
+
+    if (changedLines.length === 0) {
+      addToast('No changes detected on any CPT service line.', 'info');
+      setEditingBill(null);
       return;
     }
 
+    setIsSavingLineEdits(true);
     try {
-      await apiBillingService.updateBill(editingBill.id, {
-        totalCharges: newCharge
-      });
-      addToast(`Updated charges for ${editingBill.providerName} to $${newCharge.toLocaleString()}!`, 'success');
+      let latestBill = null;
+      for (const line of changedLines) {
+        latestBill = await apiBillingService.updateServiceLine(editingBill.id, line.id, {
+          dos: line.dos,
+          cptCode: String(line.cptCode).trim(),
+          description: String(line.description || '').trim(),
+          modifier1: String(line.modifier1 || '').trim(),
+          modifier2: String(line.modifier2 || '').trim(),
+          modifier3: String(line.modifier3 || '').trim(),
+          modifier4: String(line.modifier4 || '').trim(),
+          diagPointer: String(line.diagPointer || 'A').trim(),
+          units: Math.max(1, parseInt(line.units, 10) || 1),
+          charge: Number(line.charge)
+        });
+      }
+      const updatedTotal = latestBill?.totals?.totalCharges ?? calculateBillLedgerTotals(editingLines).totalCharges;
+      addToast(
+        `Updated ${changedLines.length} CPT line(s) for ${editingBill.providerName} (New Total: ${formatCurrency(updatedTotal)})`,
+        'success'
+      );
       setEditingBill(null);
+      setEditingLines([]);
       loadBills(selectedCaseId);
     } catch (err) {
-      console.error('Error updating bill charges:', err);
-      addToast('Failed to update bill charges', 'error');
+      console.error('Error updating service line(s):', err);
+      addToast(err?.message || 'Failed to update service line', 'error');
+    } finally {
+      setIsSavingLineEdits(false);
     }
   };
 
@@ -435,13 +529,22 @@ export const FourBillsPage = () => {
                 >
                   CMS-1500
                 </button>
-                <button
-                  onClick={() => handleOpenEditModal(bill)}
-                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-bold rounded-xl transition flex items-center gap-1 cursor-pointer border border-slate-200"
-                  title="Edit Billed Charges"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-teal-600" /> Edit
-                </button>
+                {!['FINALIZED', 'FINALISED', 'FINALISED_DEMO'].includes(bill.status) ? (
+                  <button
+                    onClick={() => handleOpenEditModal(bill)}
+                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-bold rounded-xl transition flex items-center gap-1 cursor-pointer border border-slate-200"
+                    title="Edit Individual CPT Service Lines"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-teal-600" /> Edit
+                  </button>
+                ) : (
+                  <span
+                    className="px-2.5 py-2 bg-slate-100 text-slate-400 text-xs font-bold rounded-xl flex items-center gap-1 border border-slate-200 cursor-not-allowed"
+                    title="Finalized statement is locked"
+                  >
+                    <Lock className="w-3.5 h-3.5" /> Locked
+                  </span>
+                )}
               </div>
             </div>
           ))}
@@ -456,45 +559,155 @@ export const FourBillsPage = () => {
         onBillCreated={() => loadBills(selectedCaseId)}
       />
 
-      {/* -- Interactive Edit Bill Charges Modal -- */}
+      {/* -- Interactive Line-Level CPT Edit Modal -- */}
       {editingBill && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleSaveEditCharges} className="bg-white p-6 rounded-3xl shadow-2xl max-w-md w-full border border-slate-200 space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <Edit3 className="w-5 h-5 text-teal-600" /> Edit Statement Charges
-              </h3>
-              <p className="text-xs text-slate-500">{editingBill.providerName} • Statement #{editingBill.statementNumber}</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-900 mb-1">Total Charges Amount ($) *</label>
-              <input
-                type="number"
-                step="0.01"
-                required
-                placeholder="e.g. 1500.00"
-                value={editChargesAmount}
-                onChange={(e) => setEditChargesAmount(e.target.value)}
-                className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-600 outline-none"
-              />
-              <p className="text-[11px] text-slate-400 mt-1">Increasing charges will update statement balance due in real-time in the MySQL database.</p>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <form onSubmit={handleSaveEditCharges} className="bg-white p-6 rounded-3xl shadow-2xl max-w-3xl w-full border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <Edit3 className="w-5 h-5 text-teal-600" /> Edit CPT Service Lines
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {editingBill.providerName} • Statement #{editingBill.statementNumber} • {editingLines.length} line(s)
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditingBill(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer"
               >
-                Cancel
+                <X className="w-4 h-4" />
               </button>
-              <button
-                type="submit"
-                className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
-              >
-                Save Updated Charges
-              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-3 pr-1 flex-1">
+              {editingLines.map((line, idx) => {
+                const lineTotal = calculateLineTotal(line);
+                return (
+                  <div key={line.id || idx} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-extrabold text-slate-700 uppercase">Line #{idx + 1}</span>
+                        {line.appointmentId && (
+                          <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold">
+                            Appt Linked • Index {(line.appointmentLineIndex ?? 0) + 1}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs font-mono font-extrabold text-teal-700">
+                        Line Total: {formatCurrency(lineTotal)} ({Math.max(1, parseInt(line.units, 10) || 1)} × {formatCurrency(Number(line.charge) || 0)})
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-0.5">DOS</label>
+                        <input
+                          type="text"
+                          value={line.dos}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'dos', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-0.5">CPT *</label>
+                        <input
+                          type="text"
+                          required
+                          value={line.cptCode}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'cptCode', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 bg-white"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Description</label>
+                        <input
+                          type="text"
+                          value={line.description}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'description', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Units *</label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={line.units}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'units', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 bg-white text-right"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Unit Charge ($) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          required
+                          value={line.charge}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'charge', e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 bg-white text-right"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-2 text-xs">
+                      {['modifier1', 'modifier2', 'modifier3', 'modifier4'].map((modField, mIdx) => (
+                        <div key={modField}>
+                          <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Mod {mIdx + 1}</label>
+                          <input
+                            type="text"
+                            maxLength={5}
+                            value={line[modField]}
+                            onChange={(e) => handleUpdateEditingLineField(idx, modField, e.target.value)}
+                            className="w-full px-2 py-1 text-xs font-mono rounded-lg border border-slate-200 bg-white"
+                            placeholder="-"
+                          />
+                        </div>
+                      ))}
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Dx Ptr</label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          value={line.diagPointer}
+                          onChange={(e) => handleUpdateEditingLineField(idx, 'diagPointer', e.target.value)}
+                          className="w-full px-2 py-1 text-xs font-mono rounded-lg border border-slate-200 bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-200 flex-wrap gap-3">
+              <div className="text-xs">
+                <span className="text-slate-500 font-semibold">Updated Bill Total: </span>
+                <span className="font-mono font-extrabold text-teal-700 text-sm">
+                  {formatCurrency(calculateBillLedgerTotals(editingLines).totalCharges)}
+                </span>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingBill(null)}
+                  disabled={isSavingLineEdits}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingLineEdits}
+                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingLineEdits ? 'Saving Lines...' : 'Save Line Changes'}
+                </button>
+              </div>
             </div>
           </form>
         </div>

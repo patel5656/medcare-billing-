@@ -215,7 +215,8 @@ export const ScheduleAppointmentModal = ({
       title="Book Patient Visit"
       subtitle="Select practice provider, appointment time & multi-code CPT billing lines"
       icon={Calendar}
-      size="xl"
+      size="2xl"
+      belowNavbar
       iconColor="text-teal-600"
       iconBg="bg-teal-50"
       footer={
@@ -238,7 +239,7 @@ export const ScheduleAppointmentModal = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 min-w-0">
         {/* Dynamic Patient & Linked Case Selection */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>

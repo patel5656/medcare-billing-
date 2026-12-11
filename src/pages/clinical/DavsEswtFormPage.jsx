@@ -123,7 +123,7 @@ export const DavsEswtFormPage = () => {
         providerName: 'Shockwave',
         type: 'DAVS_ESWT',
         title: 'Shockwave ESWT Radial Device Procedure Form',
-        author: 'Alex Rivera (Lead Therapist)',
+        author: 'Alex Rivera (Lead Counselor)',
         content: formData
       });
       addToast('Shockwave ESWT Procedure Form saved!', 'success');

@@ -1,6 +1,19 @@
 import { API_BASE_URL } from '../../config/api';
 
 const API_BASE = API_BASE_URL;
+const TOKEN_KEY = 'medpractice_auth_token';
+
+const getAuthHeaders = (includeJson = false) => {
+  const headers = {};
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_KEY) : null;
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+};
 
 
 export const apiBillingService = {
@@ -28,7 +41,9 @@ export const apiBillingService = {
 
   async getFourBillsByCase(caseId) {
     if (!caseId) return { caseId: null, allBills: [] };
-    const res = await fetch(`${API_BASE}/billing/cases/bills?caseId=${encodeURIComponent(caseId)}`);
+    const res = await fetch(`${API_BASE}/billing/cases/bills?caseId=${encodeURIComponent(caseId)}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw new Error('Failed to retrieve case bills.');
     const data = await res.json();
     if (data && Array.isArray(data.allBills)) {
@@ -45,7 +60,10 @@ export const apiBillingService = {
 
   async getBillById(id) {
     if (!id) return null;
-    const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(id)}`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw new Error(`Failed to retrieve bill ${id}`);
     return res.json();
   },
@@ -53,27 +71,60 @@ export const apiBillingService = {
   async createBill(payload) {
     const res = await fetch(`${API_BASE}/billing/bills`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Failed to create bill');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to create bill');
+    }
+    return res.json();
+  },
+
+  async getCaseAppointmentsForBilling(caseId, providerId = '') {
+    if (!caseId) return { appointments: [], existingBill: null, providerReference: null, summary: {} };
+    const params = new URLSearchParams({ caseId });
+    if (providerId) params.append('providerId', providerId);
+    const res = await fetch(`${API_BASE}/billing/case-appointments?${params.toString()}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to load case appointments for billing');
+    }
+    return res.json();
+  },
+
+  async importAppointmentToBill(payload) {
+    const res = await fetch(`${API_BASE}/billing/appointments/import`, {
+      method: 'POST',
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to import appointment CPT billing lines');
+    }
     return res.json();
   },
 
   async addServiceLine(billId, payload) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/service-lines`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Failed to add service line');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to add service line');
+    }
     return res.json();
   },
 
   async postPayment(billId, payload) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/payments`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
@@ -86,19 +137,25 @@ export const apiBillingService = {
   async postAdjustment(billId, payload) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/adjustments`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Failed to post adjustment');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to post adjustment');
+    }
     return res.json();
   },
 
   async finaliseBill(billId) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/finalise`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
+      headers: getAuthHeaders(true)
     });
-    if (!res.ok) throw new Error('Failed to finalise bill');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to finalise bill');
+    }
     return res.json();
   },
 
@@ -129,25 +186,47 @@ export const apiBillingService = {
   async updateBill(billId, payload) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Failed to update bill charges');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update bill charges');
+    }
+    return res.json();
+  },
+
+  async updateServiceLine(billId, lineId, payload) {
+    const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/service-lines/${encodeURIComponent(lineId)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(true),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update service line');
+    }
     return res.json();
   },
 
   async deleteBill(billId) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to delete bill statement');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete bill statement');
+    }
     return res.json();
   },
 
   async getCounselingVisits(patientId, caseId) {
     if (!patientId) return { visits: [], totalRecorded: 0, completedCount: 0, billableCount: 0 };
     const q = caseId ? `?caseId=${encodeURIComponent(caseId)}` : '';
-    const res = await fetch(`${API_BASE}/billing/counseling-visits/${encodeURIComponent(patientId)}${q}`);
+    const res = await fetch(`${API_BASE}/billing/counseling-visits/${encodeURIComponent(patientId)}${q}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw new Error('Failed to fetch counseling visits');
     return res.json();
   },
@@ -155,7 +234,7 @@ export const apiBillingService = {
   async recordCounselingVisit(payload) {
     const res = await fetch(`${API_BASE}/billing/counseling-visits`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
@@ -168,7 +247,7 @@ export const apiBillingService = {
   async syncCounselingBill(payload) {
     const res = await fetch(`${API_BASE}/billing/counseling-visits/sync-bill`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
@@ -180,7 +259,8 @@ export const apiBillingService = {
 
   async removeCounselingServiceLine(lineId) {
     const res = await fetch(`${API_BASE}/billing/counseling-visits/service-line/${encodeURIComponent(lineId)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getAuthHeaders()
     });
     if (!res.ok) throw new Error('Failed to remove counseling service line');
     return res.json();
@@ -188,7 +268,8 @@ export const apiBillingService = {
 
   async deleteServiceLine(billId, lineId) {
     const res = await fetch(`${API_BASE}/billing/bills/${encodeURIComponent(billId)}/service-lines/${encodeURIComponent(lineId)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getAuthHeaders()
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

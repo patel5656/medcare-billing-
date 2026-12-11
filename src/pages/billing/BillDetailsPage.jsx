@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { apiBillingService } from '../../services/api/apiBillingService';
 import { apiCaseService } from '../../services/api/apiCaseService';
-import { formatCurrency } from '../../utils/billingCalculations';
+import { formatCurrency, calculateLineTotal } from '../../utils/billingCalculations';
 import { formatStatus } from '../../utils/formatters';
 import { PrintableStatementModal } from '../../components/billing/PrintableStatementModal';
+import { CreateBillModal } from '../../components/modals/CreateBillModal';
 import { useUIStore } from '../../store/uiStore';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, DollarSign, FileText, CheckCircle2, Lock, Plus, FileCheck, Printer, FileSpreadsheet, Trash2, X, RefreshCw } from 'lucide-react';
+import { ArrowLeft, DollarSign, FileText, CheckCircle2, Lock, Plus, FileCheck, Printer, FileSpreadsheet, Trash2, X, RefreshCw, Calendar, Edit3 } from 'lucide-react';
 import { exportToCSV, getTimestampedFilename } from '../../utils/exportUtils';
 
 export const BillDetailsPage = () => {
@@ -17,12 +18,16 @@ export const BillDetailsPage = () => {
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [showFinaliseModal, setShowFinaliseModal] = useState(false);
   const [showCounselingVisitsModal, setShowCounselingVisitsModal] = useState(false);
+  const [showImportApptModal, setShowImportApptModal] = useState(false);
   const [counselingVisitsData, setCounselingVisitsData] = useState(null);
   const [selectedVisitIds, setSelectedVisitIds] = useState([]);
   const [loadingVisits, setLoadingVisits] = useState(false);
 
   const [paymentForm, setPaymentForm] = useState({ amount: 150, payerType: 'INSURANCE', referenceNumber: 'REF-9921', lineIndex: 0 });
   const [adjustmentForm, setAdjustmentForm] = useState({ amount: 50, reason: 'Contractual Adjustment', lineIndex: 0 });
+  const [editingLine, setEditingLine] = useState(null);
+  const [lineEditForm, setLineEditForm] = useState(null);
+  const [savingLineEdit, setSavingLineEdit] = useState(false);
 
   const { addToast } = useUIStore();
   const navigate = useNavigate();
@@ -146,16 +151,79 @@ export const BillDetailsPage = () => {
     }
   };
 
+  const handleOpenEditLineModal = (item) => {
+    setEditingLine(item);
+    setLineEditForm({
+      dos: item.dos || item.dateOfService || '',
+      cptCode: item.cptCode || '',
+      description: item.description || '',
+      modifier1: item.modifier1 || '',
+      modifier2: item.modifier2 || '',
+      modifier3: item.modifier3 || '',
+      modifier4: item.modifier4 || '',
+      diagPointer: item.diagPointer || item.diagnosisPointer || 'A',
+      units: Math.max(1, parseInt(item.units, 10) || 1),
+      charge: Number(item.charge ?? 0)
+    });
+  };
+
+  const handleSaveEditLine = async (e) => {
+    e.preventDefault();
+    if (!bill || !editingLine || !lineEditForm) return;
+    if (!String(lineEditForm.cptCode || '').trim()) {
+      addToast('CPT code is required.', 'warning');
+      return;
+    }
+    const parsedUnits = parseInt(lineEditForm.units, 10);
+    if (!Number.isFinite(parsedUnits) || parsedUnits < 1) {
+      addToast('Units must be an integer greater than or equal to 1.', 'warning');
+      return;
+    }
+    const parsedCharge = Number(lineEditForm.charge);
+    if (!Number.isFinite(parsedCharge) || parsedCharge < 0) {
+      addToast('Unit charge must be 0 or greater.', 'warning');
+      return;
+    }
+
+    setSavingLineEdit(true);
+    try {
+      const updated = await apiBillingService.updateServiceLine(bill.id, editingLine.id, {
+        dos: lineEditForm.dos,
+        cptCode: String(lineEditForm.cptCode).trim(),
+        description: String(lineEditForm.description || '').trim(),
+        modifier1: String(lineEditForm.modifier1 || '').trim(),
+        modifier2: String(lineEditForm.modifier2 || '').trim(),
+        modifier3: String(lineEditForm.modifier3 || '').trim(),
+        modifier4: String(lineEditForm.modifier4 || '').trim(),
+        diagPointer: String(lineEditForm.diagPointer || 'A').trim(),
+        units: parsedUnits,
+        charge: parsedCharge
+      });
+      setBill(updated);
+      setEditingLine(null);
+      setLineEditForm(null);
+      addToast(`Updated CPT ${lineEditForm.cptCode} service line!`, 'success');
+    } catch (err) {
+      addToast(err?.message || 'Failed to update service line', 'error');
+    } finally {
+      setSavingLineEdit(false);
+    }
+  };
+
   const handlePostPayment = async (e) => {
     e.preventDefault();
     const remainingBalance = bill?.totals?.balanceDue !== undefined ? Number(bill.totals.balanceDue) : (bill?.balanceDue !== undefined ? Number(bill.balanceDue) : 0);
+    if (Number(paymentForm.amount) <= 0) {
+      addToast('Payment amount must be greater than $0.00.', 'warning');
+      return;
+    }
     if (Number(paymentForm.amount) > remainingBalance) {
       addToast(`Payment amount ($${Number(paymentForm.amount).toFixed(2)}) cannot exceed remaining balance ($${remainingBalance.toFixed(2)}).`, 'warning');
       return;
     }
     try {
       const updated = await apiBillingService.postPayment(bill.id, {
-        lineIndex: paymentForm.lineIndex,
+        lineIndex: Number(paymentForm.lineIndex) || 0,
         amount: Number(paymentForm.amount),
         type: paymentForm.payerType,
         checkRef: paymentForm.referenceNumber
@@ -170,19 +238,31 @@ export const BillDetailsPage = () => {
 
   const handlePostAdjustment = async (e) => {
     e.preventDefault();
+    const adjAmount = Number(adjustmentForm.amount);
     const remainingBalance = bill?.totals?.balanceDue !== undefined ? Number(bill.totals.balanceDue) : 0;
-    if (remainingBalance <= 0) {
-      addToast('This bill has a $0 remaining balance. No further adjustments can be applied.', 'warning');
+    const totalAdjustments = bill?.totals?.totalAdjustments !== undefined ? Number(bill.totals.totalAdjustments) : 0;
+
+    if (!Number.isFinite(adjAmount) || adjAmount === 0) {
+      addToast('Please enter a non-zero adjustment amount (positive to write off, negative to reverse).', 'warning');
       return;
     }
-    if (Number(adjustmentForm.amount) > remainingBalance) {
-      addToast(`Adjustment amount ($${Number(adjustmentForm.amount).toFixed(2)}) cannot exceed remaining balance ($${remainingBalance.toFixed(2)}).`, 'warning');
+    if (adjAmount > 0 && remainingBalance <= 0) {
+      addToast('This bill has a $0 remaining balance. Enter a negative amount to reverse a prior adjustment.', 'warning');
       return;
     }
+    if (adjAmount > 0 && adjAmount > remainingBalance) {
+      addToast(`Adjustment amount ($${adjAmount.toFixed(2)}) cannot exceed remaining balance ($${remainingBalance.toFixed(2)}).`, 'warning');
+      return;
+    }
+    if (adjAmount < 0 && Math.abs(adjAmount) > totalAdjustments) {
+      addToast(`Reversal ($${Math.abs(adjAmount).toFixed(2)}) cannot exceed existing total adjustments ($${totalAdjustments.toFixed(2)}).`, 'warning');
+      return;
+    }
+
     try {
       const updated = await apiBillingService.postAdjustment(bill.id, {
-        lineIndex: adjustmentForm.lineIndex,
-        amount: Number(adjustmentForm.amount),
+        lineIndex: Number(adjustmentForm.lineIndex) || 0,
+        amount: adjAmount,
         reason: adjustmentForm.reason
       });
       setBill(updated);
@@ -222,6 +302,15 @@ export const BillDetailsPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {bill.status !== 'FINALIZED' && bill.status !== 'FINALISED' && bill.status !== 'FINALISED_DEMO' && (
+            <button
+              onClick={() => setShowImportApptModal(true)}
+              className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+              title="Import CPT billing lines from a completed appointment"
+            >
+              <Calendar className="w-4 h-4 text-teal-600" /> Import Completed Appointment
+            </button>
+          )}
           {bill.providerId === 'prov-counselor' && bill.status !== 'FINALIZED' && bill.status !== 'FINALISED' && bill.status !== 'FINALISED_DEMO' && (
             <button
               onClick={openCounselingVisitsModal}
@@ -302,23 +391,54 @@ export const BillDetailsPage = () => {
                 (bill.lineItems || []).map((item, idx) => (
                   <tr key={item.id || idx} className="hover:bg-slate-50">
                     <td className="p-3 font-mono text-slate-500">{item.dos}</td>
-                    <td className="p-3 font-bold text-slate-900">{item.cptCode}</td>
+                    <td className="p-3 font-bold text-slate-900">
+                      <div>
+                        <span>{item.cptCode}</span>
+                        {item.appointmentId && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[9px] font-semibold">
+                            Appt
+                          </span>
+                        )}
+                      </div>
+                      {(item.modifier1 || item.modifier2 || item.modifier3 || item.modifier4 || item.diagPointer) && (
+                        <div className="text-[10px] font-normal text-slate-400 font-mono mt-0.5">
+                          {[item.modifier1, item.modifier2, item.modifier3, item.modifier4].filter(Boolean).join(', ') || 'No mod'}
+                          {item.diagPointer ? ` • Dx ${item.diagPointer}` : ''}
+                        </div>
+                      )}
+                    </td>
                     <td className="p-3 text-slate-800">{item.description}</td>
                     <td className="p-3 text-right font-mono">{item.units}</td>
-                    <td className="p-3 text-right font-bold text-slate-900">{formatCurrency(item.charge)}</td>
+                    <td className="p-3 text-right font-bold text-slate-900">
+                      <div>{formatCurrency(calculateLineTotal(item))}</div>
+                      {(parseInt(item.units, 10) || 1) > 1 && (
+                        <div className="text-[10px] font-normal font-mono text-slate-400">
+                          {formatCurrency(item.charge)} / unit
+                        </div>
+                      )}
+                    </td>
                     <td className="p-3 text-right font-semibold text-emerald-600">{formatCurrency(item.payments?.insurance || 0)}</td>
                     <td className="p-3 text-right font-semibold text-emerald-600">{formatCurrency(item.payments?.patient || 0)}</td>
                     <td className="p-3 text-right font-semibold text-amber-600">{formatCurrency(item.adjustments || 0)}</td>
                     <td className="p-3 text-right font-bold text-teal-700">{formatCurrency(item.lineBalance || 0)}</td>
                     {bill.status !== 'FINALIZED' && bill.status !== 'FINALISED' && bill.status !== 'FINALISED_DEMO' && (
                       <td className="p-3 text-center">
-                        <button
-                          onClick={() => handleDeleteServiceLine(item.id)}
-                          className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                          title="Remove CPT line from bill statement"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="inline-flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => handleOpenEditLineModal(item)}
+                            className="p-1 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded-lg transition cursor-pointer"
+                            title="Edit CPT line"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteServiceLine(item.id)}
+                            className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                            title="Remove CPT line from bill statement"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -351,10 +471,27 @@ export const BillDetailsPage = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handlePostPayment} className="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Post Payment</h3>
-            
+
+            {(bill.lineItems || []).length > 0 && (
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-1">Apply Starting at CPT Line</label>
+                <select
+                  value={paymentForm.lineIndex}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, lineIndex: Number(e.target.value) })}
+                  className="w-full px-3 py-2 text-xs border rounded-xl"
+                >
+                  {(bill.lineItems || []).map((l, i) => (
+                    <option key={l.id || i} value={i}>
+                      Line {i + 1}: {l.cptCode} ({l.units || 1}u × {formatCurrency(l.charge)}) — Bal {formatCurrency(l.lineBalance || 0)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold text-slate-900 mb-1">Amount ($)</label>
-              <input type="number" required value={paymentForm.amount} onChange={(e) => setPaymentForm({...paymentForm, amount: e.target.value})} className="w-full px-3 py-2 text-xs border rounded-xl" />
+              <input type="number" step="0.01" min="0.01" required value={paymentForm.amount} onChange={(e) => setPaymentForm({...paymentForm, amount: e.target.value})} className="w-full px-3 py-2 text-xs border rounded-xl" />
             </div>
 
             <div>
@@ -379,10 +516,28 @@ export const BillDetailsPage = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handlePostAdjustment} className="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Post Adjustment</h3>
-            
+
+            {(bill.lineItems || []).length > 0 && (
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-1">Target CPT Service Line</label>
+                <select
+                  value={adjustmentForm.lineIndex}
+                  onChange={(e) => setAdjustmentForm({ ...adjustmentForm, lineIndex: Number(e.target.value) })}
+                  className="w-full px-3 py-2 text-xs border rounded-xl"
+                >
+                  {(bill.lineItems || []).map((l, i) => (
+                    <option key={l.id || i} value={i}>
+                      Line {i + 1}: {l.cptCode} — Adj {formatCurrency(l.adjustments || 0)} — Bal {formatCurrency(l.lineBalance || 0)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold text-slate-900 mb-1">Amount ($)</label>
-              <input type="number" required value={adjustmentForm.amount} onChange={(e) => setAdjustmentForm({...adjustmentForm, amount: e.target.value})} className="w-full px-3 py-2 text-xs border rounded-xl" />
+              <input type="number" step="0.01" required value={adjustmentForm.amount} onChange={(e) => setAdjustmentForm({...adjustmentForm, amount: e.target.value})} className="w-full px-3 py-2 text-xs border rounded-xl" />
+              <p className="text-[11px] text-slate-400 mt-1">Positive reduces balance (write-off). Negative reverses a prior adjustment (max {formatCurrency(bill.totals?.totalAdjustments || 0)}).</p>
             </div>
 
             <div>
@@ -393,6 +548,78 @@ export const BillDetailsPage = () => {
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowAdjustmentModal(false)} className="px-4 py-2 bg-slate-100 text-xs font-bold rounded-xl">Cancel</button>
               <button type="submit" className="px-4 py-2 bg-teal-600 text-white font-bold text-xs rounded-xl shadow-sm">Submit Adjustment</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Individual CPT Line Modal */}
+      {editingLine && lineEditForm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditLine} className="bg-white p-6 rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Edit3 className="w-4 h-4 text-teal-600" /> Edit CPT Service Line
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {editingLine.cptCode}
+                  {editingLine.appointmentId ? ` • Appointment Linked (Line ${(editingLine.appointmentLineIndex ?? 0) + 1})` : ''}
+                </p>
+              </div>
+              <button type="button" onClick={() => { setEditingLine(null); setLineEditForm(null); }} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">DOS</label>
+                <input type="text" value={lineEditForm.dos} onChange={e => setLineEditForm({...lineEditForm, dos: e.target.value})} className="w-full px-3 py-2 border rounded-xl font-mono" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">CPT Code *</label>
+                <input type="text" required value={lineEditForm.cptCode} onChange={e => setLineEditForm({...lineEditForm, cptCode: e.target.value})} className="w-full px-3 py-2 border rounded-xl font-mono font-bold" />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Description</label>
+                <input type="text" value={lineEditForm.description} onChange={e => setLineEditForm({...lineEditForm, description: e.target.value})} className="w-full px-3 py-2 border rounded-xl" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Units *</label>
+                <input type="number" min="1" required value={lineEditForm.units} onChange={e => setLineEditForm({...lineEditForm, units: e.target.value})} className="w-full px-3 py-2 border rounded-xl font-mono" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Unit Charge ($) *</label>
+                <input type="number" step="0.01" min="0" required value={lineEditForm.charge} onChange={e => setLineEditForm({...lineEditForm, charge: e.target.value})} className="w-full px-3 py-2 border rounded-xl font-mono" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-5 gap-2 text-xs">
+              {['modifier1', 'modifier2', 'modifier3', 'modifier4'].map((m, idx) => (
+                <div key={m}>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Mod {idx + 1}</label>
+                  <input type="text" maxLength={5} value={lineEditForm[m]} onChange={e => setLineEditForm({...lineEditForm, [m]: e.target.value})} className="w-full px-2 py-1.5 border rounded-lg font-mono" />
+                </div>
+              ))}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Dx Ptr</label>
+                <input type="text" maxLength={10} value={lineEditForm.diagPointer} onChange={e => setLineEditForm({...lineEditForm, diagPointer: e.target.value})} className="w-full px-2 py-1.5 border rounded-lg font-mono" />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-600 font-semibold">Recalculated Line Total (Charge × Units):</span>
+              <span className="font-mono font-extrabold text-teal-700 text-sm">
+                {formatCurrency((Number(lineEditForm.charge) || 0) * Math.max(1, parseInt(lineEditForm.units, 10) || 1))}
+              </span>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => { setEditingLine(null); setLineEditForm(null); }} className="px-4 py-2 bg-slate-100 text-xs font-bold rounded-xl cursor-pointer">Cancel</button>
+              <button type="submit" disabled={savingLineEdit} className="px-4 py-2 bg-teal-600 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer disabled:opacity-50">
+                {savingLineEdit ? 'Saving...' : 'Save Line'}
+              </button>
             </div>
           </form>
         </div>
@@ -563,6 +790,17 @@ export const BillDetailsPage = () => {
           </div>
         </div>
       )}
+
+      {/* Import Completed Appointment Modal */}
+      <CreateBillModal
+        isOpen={showImportApptModal}
+        onClose={() => setShowImportApptModal(false)}
+        selectedCaseId={bill.caseId}
+        initialProviderId={bill.providerId}
+        initialBillId={bill.id}
+        defaultBillingMode="appointment"
+        onBillCreated={() => loadBill()}
+      />
     </div>
   );
 };

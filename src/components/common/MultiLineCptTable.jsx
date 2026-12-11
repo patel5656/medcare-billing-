@@ -292,7 +292,7 @@ export const MultiLineCptTable = ({ lines = [], onChange, title = "Appointment C
   }, 0);
 
   return (
-    <div className="space-y-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+    <div className="space-y-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs min-w-0 w-full">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2">
@@ -320,8 +320,8 @@ export const MultiLineCptTable = ({ lines = [], onChange, title = "Appointment C
       </div>
 
       {/* High-Density Responsive Table Layout */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/40">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/40 touch-scroll">
+        <table className="w-full min-w-[840px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-slate-100/80 text-slate-700 font-bold border-b border-slate-200 uppercase text-[10px] tracking-wider">
               <th className="py-2.5 px-2 text-center w-8">#</th>

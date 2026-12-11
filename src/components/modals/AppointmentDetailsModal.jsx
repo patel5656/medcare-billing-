@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { Calendar, Clock, User, Phone, MapPin, CheckCircle2, AlertCircle, Edit3, Tag, FileText, DollarSign, Shield, Stethoscope, Brain } from 'lucide-react';
 import { useUIStore } from '../../store/uiStore';
+import { useAuthStore } from '../../store/authStore';
+import { ROLES } from '../../constants/rolePermissions';
 import { formatCurrency } from '../../utils/billingCalculations';
 import { formatStatus } from '../../utils/formatters';
 import { apiAppointmentService } from '../../services/api/apiAppointmentService';
@@ -11,6 +13,8 @@ import { apiAppointmentService } from '../../services/api/apiAppointmentService'
 export const AppointmentDetailsModal = ({ isOpen, onClose, appointment, onStatusUpdated, onEditAppointment }) => {
   const navigate = useNavigate();
   const { addToast } = useUIStore();
+  const { currentUser } = useAuthStore();
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
 
   if (!appointment) return null;
 
@@ -107,7 +111,7 @@ export const AppointmentDetailsModal = ({ isOpen, onClose, appointment, onStatus
               <CheckCircle2 className="w-4 h-4" /> Mark as Completed
             </button>
           )}
-          {isCounselor && (
+          {isCounselor && !isDoctor && (
             <button
               type="button"
               onClick={handleDocumentSession}
@@ -171,7 +175,7 @@ export const AppointmentDetailsModal = ({ isOpen, onClose, appointment, onStatus
               </p>
             </div>
           </div>
-          {isCounselor && !isCompleted && (
+          {isCounselor && !isDoctor && !isCompleted && (
             <button
               type="button"
               onClick={handleDocumentSession}

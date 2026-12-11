@@ -412,7 +412,7 @@ export const PatientProfilePage = () => {
               <FileText className="w-8 h-8 text-slate-400 mx-auto" />
               <h3 className="text-sm font-bold text-slate-800">No Clinical Notes Recorded Yet</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Attending doctors, therapists, and counselors record clinical evaluations, progress notes, and AI SOAP suggestions here.
+                Attending doctors and counselors record clinical evaluations, progress notes, and AI SOAP suggestions here.
               </p>
               <button
                 onClick={() => navigate(`/clinical-notes/new?patientId=${patient.id}`)}

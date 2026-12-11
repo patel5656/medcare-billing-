@@ -7,8 +7,28 @@ import { useNavigate } from 'react-router-dom';
 import { UnifiedPacketViewer } from '../../components/packets/UnifiedPacketViewer';
 import { useUIStore } from '../../store/uiStore';
 import { useAuthStore } from '../../store/authStore';
+import { ROLES } from '../../constants/rolePermissions';
 import { ExportDataModal } from '../../components/common/ExportDataModal';
 import { triggerPrint } from '../../utils/exportUtils';
+
+const isCounselingDoc = (doc) => {
+  const pId = (doc?.providerId || '').toLowerCase();
+  const pName = (doc?.providerName || '').toLowerCase();
+  const dName = (doc?.name || '').toLowerCase();
+  const dType = (doc?.type || doc?.documentType || '').toLowerCase();
+  return (
+    pId === 'prov-counselor' ||
+    pName.includes('counselor') ||
+    pName.includes('counseling') ||
+    pName.includes('behavioral') ||
+    pName.includes('hope') ||
+    dName.includes('counselor') ||
+    dName.includes('counseling') ||
+    dName.includes('behavioral health') ||
+    dType.includes('counselor') ||
+    dType.includes('counseling')
+  );
+};
 
 export const DocumentListPage = () => {
   const [docs, setDocs] = useState([]);
@@ -18,6 +38,7 @@ export const DocumentListPage = () => {
   const [showExportModal, setShowExportModal] = useState(false);
   const { addToast } = useUIStore();
   const { currentUser } = useAuthStore();
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
   const navigate = useNavigate();
 
   // Import form states
@@ -84,6 +105,7 @@ export const DocumentListPage = () => {
       return '/clinical-notes/anik-laser';
     }
     if (provider.includes('Counselor')) {
+      if (isDoctor) return null;
       if (type.includes('Bill') || type.includes('Statement')) return '/billing/provider-bills';
       return '/clinical-notes/counselor-session';
     }
@@ -183,7 +205,7 @@ export const DocumentListPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {docs.map((doc) => (
+              {(isDoctor ? docs.filter(d => !isCounselingDoc(d)) : docs).map((doc) => (
                 <tr key={doc.id} className="hover:bg-slate-50">
                   <td className="p-3 font-bold text-teal-700">{doc.name}</td>
                   <td className="p-3 font-semibold text-slate-800">{doc.providerName}</td>
@@ -202,7 +224,7 @@ export const DocumentListPage = () => {
                     >
                       <Eye className="w-3.5 h-3.5 text-teal-600" /> Preview
                     </button>
-                    {!( (doc.type?.includes('Bill') || doc.type?.includes('Statement')) && currentUser?.role !== 'Super Admin' && currentUser?.role !== 'Billing Staff' ) && (
+                    {!( (doc.type?.includes('Bill') || doc.type?.includes('Statement')) && currentUser?.role !== 'Super Admin' && currentUser?.role !== 'Billing Staff' ) && getEditPath(doc) && (
                       <button
                         onClick={() => navigate(getEditPath(doc))}
                         className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg inline-flex items-center gap-1 transition shadow-sm text-[11px]"
@@ -332,7 +354,7 @@ export const DocumentListPage = () => {
                   <option value="FM Health and Wellness Center">FM Health and Wellness Center (Pain Consult)</option>
                   <option value="Shockwave">Shockwave (ESWT Shockwave)</option>
                   <option value="FM Laser Therapy">FM Laser Therapy (Laser Therapy)</option>
-                  <option value="FM Counselor Practice">FM Counselor Practice (Hope Behavioral)</option>
+                  {!isDoctor && <option value="FM Counselor Practice">FM Counselor Practice (Hope Behavioral)</option>}
                   <option value="General Clinic Records">General Clinic Records</option>
                 </select>
               </div>
@@ -419,8 +441,8 @@ export const DocumentListPage = () => {
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
         title="Export Document Repository Index"
-        subtitle={`Exporting ${docs.length} document metadata records`}
-        data={docs}
+        subtitle={`Exporting ${(isDoctor ? docs.filter(d => !isCounselingDoc(d)) : docs).length} document metadata records`}
+        data={isDoctor ? docs.filter(d => !isCounselingDoc(d)) : docs}
         availableColumns={docExportColumns}
         defaultFilename="document_repository_index"
       />

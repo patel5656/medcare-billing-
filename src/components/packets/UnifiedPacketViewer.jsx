@@ -13,6 +13,8 @@ import {
 import { mapBillToCms1500Claims } from '../../utils/cmsMapper';
 import { matchesProviderFilter } from '../../utils/providerFilterUtils';
 import { useUIStore } from '../../store/uiStore';
+import { useAuthStore } from '../../store/authStore';
+import { ROLES } from '../../constants/rolePermissions';
 
 // Common Components
 import { PrintableBillingStatement } from './common/PrintableBillingStatement';
@@ -67,7 +69,7 @@ import { AiDoctorsNoteWorkspace } from './ai/AiDoctorsNoteWorkspace';
 
 import { 
   Printer, Download, Eye, Edit3, Lock, Unlock, ZoomIn, ZoomOut, 
-  Maximize2, ChevronLeft, ChevronRight, FileCheck, AlertCircle, Sparkles, FileText, RotateCcw, User
+  Maximize2, ChevronLeft, ChevronRight, FileCheck, AlertCircle, Sparkles, FileText, RotateCcw, User, ShieldAlert
 } from 'lucide-react';
 import { triggerPrint, exportPacketToPDF } from '../../utils/exportUtils';
 
@@ -101,9 +103,26 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
   const [qaMode, setQaMode] = useState(false);
 
   const { addToast } = useUIStore();
+  const { currentUser } = useAuthStore();
+  const isDoctor = currentUser?.role === ROLES.DOCTOR;
+  const isTherapist = currentUser?.role === ROLES.THERAPIST;
+  const isBlockedProviderForDoctor = isDoctor && providerId !== 'prov-josmic';
+  const isBlockedProviderForTherapist = isTherapist && providerId !== 'prov-counselor';
+  const isBlockedProviderForRole = isBlockedProviderForDoctor || isBlockedProviderForTherapist;
+
+  const visiblePages = React.useMemo(() => {
+    if (isBlockedProviderForRole) return [];
+    if (isDoctor && providerId === 'prov-josmic') {
+      return manifest.pages.filter(
+        (p) => p.pageNumber >= 4 && !['COVER', 'BILLING', 'CMS-1500'].includes(p.type)
+      );
+    }
+    return manifest.pages;
+  }, [isBlockedProviderForRole, isDoctor, providerId, manifest.pages]);
 
   // Load cases from DB if none provided
   useEffect(() => {
+    if (isBlockedProviderForRole) return;
     if (!selectedCase) {
       apiCaseService.getCases().then(res => {
         setInternalCases(res || []);
@@ -114,7 +133,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
         console.error('Failed to load DB cases in UnifiedPacketViewer:', err);
       });
     }
-  }, [selectedCase]);
+  }, [selectedCase, isBlockedProviderForRole]);
 
   // Determine active effective case
   const effectiveCase = selectedCase || internalCases.find(c => c.id === internalSelectedCaseId) || internalCases[0] || null;
@@ -136,37 +155,44 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
   useEffect(() => {
     const fetchBillAndClaims = async () => {
       try {
+        if (isBlockedProviderForRole) return;
         if (!effectiveCase) return;
         const caseIdentifier = effectiveCase.id || effectiveCase.caseId;
-        const res = await apiBillingService.getFourBillsByCase(caseIdentifier).catch(() => null);
-        
-        let providerBill = res?.allBills?.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId));
-        if (!providerBill && effectiveCase?.bills && Array.isArray(effectiveCase.bills)) {
-          providerBill = effectiveCase.bills.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId)) || null;
-        }
 
-        if (providerBill) {
-          const lines = providerBill.serviceLines || providerBill.lineItems || [];
-          providerBill.serviceLines = lines;
-          providerBill.lineItems = lines;
-          setBill(providerBill);
-          const providerConfig = {
-            id: providerId,
-            identifiers: providerBill.identifiers || { 
-              taxId: providerBill.providerTaxId || providerBill.provider?.identifiers?.taxId || '',
-              npi: providerBill.providerNpi || providerBill.provider?.identifiers?.npi || '',
-              ssnOrEin: providerBill.providerSsnOrEin || providerBill.provider?.identifiers?.ssnOrEin || 'EIN'
-            },
-            renderingProvider: providerBill.renderingProvider || {},
-            serviceFacility: providerBill.serviceFacility || {},
-            billingProvider: providerBill.billingProvider || {},
-            defaultPlaceOfService: '11',
-          };
-          const claims = mapBillToCms1500Claims(providerBill, effectiveCase, providerConfig);
-          setCmsClaims(claims);
-        } else {
+        if (isDoctor) {
           setBill(null);
           setCmsClaims([]);
+        } else {
+          const res = await apiBillingService.getFourBillsByCase(caseIdentifier).catch(() => null);
+          
+          let providerBill = res?.allBills?.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId));
+          if (!providerBill && effectiveCase?.bills && Array.isArray(effectiveCase.bills)) {
+            providerBill = effectiveCase.bills.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId)) || null;
+          }
+
+          if (providerBill) {
+            const lines = providerBill.serviceLines || providerBill.lineItems || [];
+            providerBill.serviceLines = lines;
+            providerBill.lineItems = lines;
+            setBill(providerBill);
+            const providerConfig = {
+              id: providerId,
+              identifiers: providerBill.identifiers || { 
+                taxId: providerBill.providerTaxId || providerBill.provider?.identifiers?.taxId || '',
+                npi: providerBill.providerNpi || providerBill.provider?.identifiers?.npi || '',
+                ssnOrEin: providerBill.providerSsnOrEin || providerBill.provider?.identifiers?.ssnOrEin || 'EIN'
+              },
+              renderingProvider: providerBill.renderingProvider || {},
+              serviceFacility: providerBill.serviceFacility || {},
+              billingProvider: providerBill.billingProvider || {},
+              defaultPlaceOfService: '11',
+            };
+            const claims = mapBillToCms1500Claims(providerBill, effectiveCase, providerConfig);
+            setCmsClaims(claims);
+          } else {
+            setBill(null);
+            setCmsClaims([]);
+          }
         }
 
         // Fetch latest clinical note for this case & provider
@@ -193,11 +219,11 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
       }
     };
     fetchBillAndClaims();
-  }, [effectiveCase?.id, effectiveCase?.caseId, providerId]);
+  }, [effectiveCase?.id, effectiveCase?.caseId, providerId, isDoctor, isBlockedProviderForRole]);
 
-  // Fetch real-time counseling visits for provider prov-counselor
+  // Fetch real-time counseling visits for provider prov-counselor (blocked for Doctor)
   useEffect(() => {
-    if (providerId === 'prov-counselor' && effectiveCase) {
+    if (!isBlockedProviderForRole && !isDoctor && providerId === 'prov-counselor' && effectiveCase) {
       const patientId = effectiveCase.patientId || effectiveCase.patient?.id;
       if (patientId) {
         apiAppointmentService.getAllAppointments({ patientId })
@@ -211,11 +237,11 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
           });
       }
     }
-  }, [providerId, effectiveCase?.id, effectiveCase?.caseId, effectiveCase?.patientId, effectiveCase?.patient?.id]);
+  }, [isDoctor, providerId, effectiveCase?.id, effectiveCase?.caseId, effectiveCase?.patientId, effectiveCase?.patient?.id]);
 
-  // Fetch real-time MD consultation visits for provider prov-josmic
+  // Fetch real-time MD consultation visits for provider prov-josmic (not needed for Doctor's pages 4-7)
   useEffect(() => {
-    if (providerId === 'prov-josmic' && effectiveCase) {
+    if (!isDoctor && providerId === 'prov-josmic' && effectiveCase) {
       const patientId = effectiveCase.patientId || effectiveCase.patient?.id;
       if (patientId) {
         apiAppointmentService.getAllAppointments({ patientId })
@@ -234,7 +260,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
           });
       }
     }
-  }, [providerId, effectiveCase?.id, effectiveCase?.caseId, effectiveCase?.patientId, effectiveCase?.patient?.id]);
+  }, [isDoctor, providerId, effectiveCase?.id, effectiveCase?.caseId, effectiveCase?.patientId, effectiveCase?.patient?.id]);
 
   // Adjust zoom on screen resize
   useEffect(() => {
@@ -248,20 +274,24 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
     return () => window.removeEventListener('resize', handleResize);
   }, [zoomLevel]);
 
+  const totalVisiblePages = visiblePages.length;
+
   const handlePrint = async () => {
+    if (isBlockedProviderForRole || totalVisiblePages === 0) return;
     if (activeTabFilter !== 'ALL') {
       setActiveTabFilter('ALL');
       await new Promise(r => setTimeout(r, 100));
     }
     triggerPrint('printable-packet');
-    addToast(`Opening print dialog for ${manifest.providerName} packet (${manifest.totalPages} pages)...`, 'info');
+    addToast(`Opening print dialog for ${manifest.providerName} packet (${totalVisiblePages} pages)...`, 'info');
   };
 
   const handleDownloadPdf = async () => {
+    if (isBlockedProviderForRole || totalVisiblePages === 0) return;
     if (isDownloadingPdf) return;
     setIsDownloadingPdf(true);
     setIsExportingPdf(true);
-    setDownloadProgress({ current: 0, total: manifest.totalPages });
+    setDownloadProgress({ current: 0, total: totalVisiblePages });
 
     const prevFilter = activeTabFilter;
     if (prevFilter !== 'ALL') {
@@ -279,11 +309,11 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
         .replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `${patientNameSafe}_MD_Consultation_Packet_${caseNumSafe}.pdf`;
 
-      addToast(`Generating complete ${manifest.totalPages}-page PDF for direct download...`, 'info');
+      addToast(`Generating complete ${totalVisiblePages}-page PDF for direct download...`, 'info');
       await exportPacketToPDF('printable-packet', filename, (prog) => {
         setDownloadProgress(prog);
       });
-      addToast(`Downloaded ${filename} (${manifest.totalPages} pages)!`, 'success');
+      addToast(`Downloaded ${filename} (${totalVisiblePages} pages)!`, 'success');
     } catch (err) {
       console.error('Failed to download PDF packet:', err);
       addToast(err?.message || 'Failed to download PDF', 'error');
@@ -449,19 +479,35 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
     return <div className="p-12 text-center text-xs text-slate-400">Component {key} placeholder</div>;
   };
 
-  const filteredPages = manifest.pages.filter(p => {
+  const filteredPages = visiblePages.filter(p => {
     if (activeTabFilter === 'ALL') return true;
     return p.type === activeTabFilter;
   });
+
+  if (isBlockedProviderForRole) {
+    return (
+      <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3 shadow-sm max-w-md mx-auto my-8">
+        <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-bold text-slate-900">403 - Access Forbidden</h2>
+        <p className="text-xs text-slate-500">
+          {isTherapist
+            ? `Counselor accounts are restricted to FM Counseling Center forms only. Access to ${manifest.providerName} packet forms is restricted.`
+            : `Doctor accounts are restricted to MD Consultation clinical reports (Pages 4-7) only. Access to ${manifest.providerName} packet forms is restricted.`}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 relative">
       
       {/* TOOLBAR CONTROLS (Hidden during printing) */}
       {activeTabFilter !== 'AI DOCTOR NOTE' && (
-      <div className="sticky top-0 z-40 print:hidden pt-1 pb-1">
-        {/* Solid background blocker to hide scrolling content above and around rounded corners */}
-        <div className="absolute -top-10 -left-10 -right-10 bottom-0 bg-[#f8fafc] z-[-1]"></div>
+      <div className="sticky top-0 z-20 print:hidden py-1">
+        {/* Solid background blocker contained cleanly inside sticky toolbar bounds */}
+        <div className="absolute inset-0 bg-[#f8fafc] z-[-1] pointer-events-none"></div>
         <div className="bg-slate-900 text-white p-3 sm:p-4 rounded-xl border border-slate-800 shadow-xl space-y-3">
         
         {/* Top Header Line */}
@@ -472,7 +518,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
               <span className="truncate">{manifest.providerName}</span>
             </h2>
             <div className="text-[11px] text-slate-400 truncate mt-0.5 flex items-center gap-2 flex-wrap">
-              <span>{manifest.totalPages} Pages</span>
+              <span>{totalVisiblePages} Pages</span>
               <span>|</span>
               {blankPracticeMode ? (
                 <span className="text-amber-400 font-bold">UNFILLED BLANK PRACTICE FORM</span>
@@ -535,8 +581,8 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
               title="Open browser print dialog for packet"
             >
               <Printer className="w-3.5 h-3.5 text-teal-400" />
-              <span className="hidden sm:inline">Print Complete Packet ({manifest.totalPages} Pages)</span>
-              <span className="sm:hidden">Print ({manifest.totalPages}p)</span>
+              <span className="hidden sm:inline">Print Complete Packet ({totalVisiblePages} Pages)</span>
+              <span className="sm:hidden">Print ({totalVisiblePages}p)</span>
             </button>
 
             <button
@@ -545,12 +591,12 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
               className={`px-3 py-1.5 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white text-xs font-bold rounded-lg transition flex items-center gap-1.5 shadow-sm border border-teal-500 cursor-pointer ${
                 isDownloadingPdf ? 'opacity-70 cursor-wait' : ''
               }`}
-              title="Directly generate and download complete 7-page PDF"
+              title={`Directly generate and download complete ${totalVisiblePages}-page PDF`}
             >
               <Download className={`w-3.5 h-3.5 text-white ${isDownloadingPdf ? 'animate-bounce' : ''}`} />
               <span className="hidden sm:inline">
                 {isDownloadingPdf 
-                  ? `Downloading (${downloadProgress.current || 1}/${downloadProgress.total || manifest.totalPages})...` 
+                  ? `Downloading (${downloadProgress.current || 1}/${downloadProgress.total || totalVisiblePages})...` 
                   : 'Download PDF'}
               </span>
               <span className="sm:hidden">
@@ -584,7 +630,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
           {/* Section Category Tabs - Horizontal Touch Scroll */}
           <div className="flex items-center gap-1 overflow-x-auto text-[11px] font-semibold text-slate-300 py-1 scrollbar-none">
             {['ALL', 'COVER', 'BILLING', 'CMS-1500', 'ASSESSMENT', 'PROCEDURE', 'NARRATIVE']
-              .filter(tab => tab === 'ALL' || new Set(manifest.pages.map(p => p.type)).has(tab))
+              .filter(tab => tab === 'ALL' || new Set(visiblePages.map(p => p.type)).has(tab))
               .map(tab => (
               <button
                 key={tab}
@@ -625,14 +671,14 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             data-exporting-pdf={isExportingPdf ? "true" : undefined}
             className={`w-full flex flex-col items-center ${isExportingPdf ? 'space-y-0' : 'space-y-6'} print:space-y-0 print:m-0 print:p-0 print:block`}
           >
-            {filteredPages.map((pageDef) => (
+            {filteredPages.map((pageDef, idx) => (
               <div 
                 key={pageDef.id} 
                 className={`relative group w-full flex flex-col items-center print-page-item ${isExportingPdf ? 'm-0 p-0' : ''}`}
               >
                 {!isExportingPdf && (
                   <div className="text-[10px] font-mono text-slate-400 font-bold mb-1 print:hidden self-center">
-                    PAGE {pageDef.pageNumber} OF {manifest.totalPages} - {pageDef.title}
+                    PAGE {isDoctor ? idx + 1 : pageDef.pageNumber} OF {totalVisiblePages} - {pageDef.title}
                   </div>
                 )}
                 

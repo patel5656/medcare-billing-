@@ -5,6 +5,7 @@ import { mockStaffService } from '../../services/mock/mockStaffService';
 import { Shield, PlusCircle, User, Plus, X, Save, Mail, UserCheck, Edit2, Trash2, Upload, Camera, Check } from 'lucide-react';
 import { useUIStore } from '../../store/uiStore';
 import { compressImageFile } from '../../utils/imageCompressor';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 const inputCls = 'w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-1 focus:ring-teal-600 outline-none transition';
 const labelCls = 'block text-xs font-bold text-slate-800 mb-1';
@@ -171,7 +172,7 @@ export const StaffListPage = () => {
                   </td>
                   <td className="p-3.5">
                     <span className="px-2.5 py-1 bg-teal-50 text-teal-800 border border-teal-200 rounded-full font-bold text-[11px]">
-                      {usr.role}
+                      {getRoleDisplayLabel(usr.role)}
                     </span>
                   </td>
                   <td className="p-3.5 text-slate-600 font-medium">{usr.title}</td>
@@ -285,7 +286,7 @@ export const StaffListPage = () => {
                 >
                   <option value="Super Admin">Super Admin</option>
                   <option value="Doctor">Doctor</option>
-                  <option value="Therapist">Therapist</option>
+                  <option value="Therapist">Counselor</option>
                   <option value="Counselor">Counselor</option>
                   <option value="Billing Staff">Billing Staff</option>
                   <option value="Receptionist">Receptionist</option>

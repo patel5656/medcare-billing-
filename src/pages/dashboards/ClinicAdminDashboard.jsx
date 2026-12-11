@@ -57,7 +57,7 @@ export const ClinicAdminDashboard = () => {
             <FileCheck className="w-5 h-5 text-amber-500" />
           </div>
           <p className="text-2xl font-bold text-on-surface font-tabular">{unsignedCount}</p>
-          <p className="text-[11px] text-amber-600 font-semibold">Requires doctor/therapist sign-off</p>
+          <p className="text-[11px] text-amber-600 font-semibold">Requires doctor/counselor sign-off</p>
         </div>
 
         <div className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant shadow-sm space-y-2">

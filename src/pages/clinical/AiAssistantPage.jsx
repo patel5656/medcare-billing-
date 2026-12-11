@@ -27,7 +27,7 @@ const STATUS_CONFIG = {
 const CLINICIANS = [
   { id: 'usr-doc', name: 'Dr. Segun Adeoye', role: 'Doctor', title: 'Attending Physician (MD/DC)', providerId: 'prov-josmic', providerName: 'FM Health and Wellness Center (Pain Management)' },
   { id: 'usr-cou', name: 'Jordan Miller', role: 'Counselor', title: 'Mental Health Counselor (LCSW, BCD)', providerId: 'prov-counselor', providerName: 'FM Counselor Practice (Hope Behavioral)' },
-  { id: 'usr-the', name: 'Alex Rivera', role: 'Therapist', title: 'Lead Physical & Laser Therapist (PT)', providerId: 'prov-davs', providerName: "Shockwave & FM Laser Therapy" },
+  { id: 'usr-the', name: 'Alex Rivera', role: 'Therapist', title: 'Lead Physical & Laser Counselor (PT)', providerId: 'prov-davs', providerName: "Shockwave & FM Laser Therapy" },
 ];
 
 export const AiAssistantPage = () => {
@@ -77,6 +77,9 @@ export const AiAssistantPage = () => {
   }, []);
 
   const currentClinician = CLINICIANS.find(c => c.id === selectedClinicianId) || CLINICIANS[0];
+  const visibleClinicians = isDoctor
+    ? CLINICIANS.filter(c => c.providerId === 'prov-josmic')
+    : CLINICIANS;
 
   useEffect(() => {
     // Load patients from database
@@ -110,6 +113,13 @@ export const AiAssistantPage = () => {
       const notes = Array.isArray(res) ? res : (res?.notes || []);
       const draftNotes = notes
         .filter(n => n.status === 'DRAFT' || n.status === 'UNSIGNED')
+        .filter(n => {
+          if (!isDoctor) return true;
+          const pId = (n.providerId || '').toLowerCase();
+          const nType = (n.noteType || n.type || '').toUpperCase();
+          const pName = (n.providerName || '').toLowerCase();
+          return pId !== 'prov-counselor' && !nType.includes('COUNSEL') && !pName.includes('counsel') && !pName.includes('behavioral');
+        })
         .map(n => ({
           id: n.id,
           patient: n.patientName || `${n.patient?.firstName || ''} ${n.patient?.lastName || ''}`.trim() || 'Accident Patient',
@@ -484,12 +494,12 @@ export const AiAssistantPage = () => {
                 onChange={e => setSelectedClinicianId(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:border-teal-600 outline-none transition cursor-pointer"
               >
-                {CLINICIANS.map(cl => (
+                {visibleClinicians.map(cl => (
                   <option key={cl.id} value={cl.id}>
                     {cl.name} &mdash; {cl.title}
                   </option>
                 ))}
-                {dbProviders
+                {!isDoctor && dbProviders
                   .filter(p => !CLINICIANS.some(cl => cl.providerId === p.id))
                   .map(p => (
                     <option key={p.id} value={p.id}>

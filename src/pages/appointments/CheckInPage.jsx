@@ -194,7 +194,7 @@ export const CheckInPage = () => {
           </div>
           <p className="text-2xl font-extrabold font-mono mt-1">{countInExam}</p>
           <p className={`text-[10px] font-bold ${statusFilter === 'IN_EXAM' ? 'text-cyan-100' : 'text-cyan-700'}`}>
-            With Doctor / Therapist
+            With Doctor / Counselor
           </p>
         </div>
 

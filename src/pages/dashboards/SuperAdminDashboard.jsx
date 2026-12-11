@@ -14,6 +14,7 @@ import { AddPatientModal } from '../../components/modals/AddPatientModal';
 import { AddCaseModal } from '../../components/modals/AddCaseModal';
 import { ScheduleAppointmentModal } from '../../components/modals/ScheduleAppointmentModal';
 import { useUIStore } from '../../store/uiStore';
+import { getRoleDisplayLabel } from '../../constants/rolePermissions';
 
 export const SuperAdminDashboard = () => {
   const settings = useSettings();
@@ -240,7 +241,7 @@ export const SuperAdminDashboard = () => {
                   <tr key={log.id} className="hover:bg-slate-50">
                     <td className="p-3 font-mono text-slate-500">{log.timestamp}</td>
                     <td className="p-3 font-bold text-slate-900">{log.user}</td>
-                    <td className="p-3"><span className="px-2.5 py-0.5 bg-teal-50 text-teal-700 rounded-md font-semibold border border-teal-200/50">{log.role}</span></td>
+                    <td className="p-3"><span className="px-2.5 py-0.5 bg-teal-50 text-teal-700 rounded-md font-semibold border border-teal-200/50">{getRoleDisplayLabel(log.role)}</span></td>
                     <td className="p-3 font-mono text-teal-700 font-bold">{log.action}</td>
                     <td className="p-3 text-slate-800">{log.resource}</td>
                   </tr>
