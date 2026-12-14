@@ -78,6 +78,8 @@ export const CounselorBillingStatementPart2Form = ({
     paymentsCredits: (bill?.totals?.totalPayments !== undefined) 
       ? reconciledTotals.paymentsCredits 
       : (storage.paymentsCredits !== undefined ? storage.paymentsCredits : reconciledTotals.paymentsCredits),
+    adjustments: reconciledTotals.adjustments || '$0.00',
+    allocationLimitation: reconciledTotals.allocationLimitation || null,
     balanceDue: (reconciledTotals.totalChargesNum > 0 || (counselingVisits && counselingVisits.length > 0)) 
       ? reconciledTotals.balanceDue 
       : (storage.balanceDue !== undefined ? storage.balanceDue : reconciledTotals.balanceDue),
@@ -94,6 +96,8 @@ export const CounselorBillingStatementPart2Form = ({
         rows: currentRows,
         totalCharges: totals.totalCharges,
         paymentsCredits: totals.paymentsCredits,
+        adjustments: totals.adjustments || '$0.00',
+        allocationLimitation: totals.allocationLimitation || null,
         balanceDue: totals.balanceDue,
       });
     }
@@ -251,6 +255,16 @@ export const CounselorBillingStatementPart2Form = ({
             </div>
           </div>
 
+          {/* Applicable Adjustments Row */}
+          <div className="grid grid-cols-12 border-b border-slate-900 text-xs">
+            <div className="col-span-7 bg-white p-2 font-semibold text-slate-800 border-r border-slate-900 flex items-center">
+              Applicable Adjustments
+            </div>
+            <div className="col-span-5 bg-white p-2 font-medium text-slate-800 flex items-center justify-start pl-3">
+              <span>{blankMode ? '' : (formData.adjustments || '$0.00')}</span>
+            </div>
+          </div>
+
           {/* Empty Divider Spacing Row */}
           <div className="grid grid-cols-12 border-b border-slate-900 text-xs h-6 bg-white">
             <div className="col-span-7 border-r border-slate-900"></div>
@@ -278,6 +292,12 @@ export const CounselorBillingStatementPart2Form = ({
 
         </div>
       </div>
+
+      {!blankMode && formData.allocationLimitation && (
+        <div className="mt-3 p-2.5 bg-amber-50 border border-amber-300 rounded text-[11px] text-amber-900 font-medium">
+          <strong>Note:</strong> {formData.allocationLimitation}
+        </div>
+      )}
 
     </div>
   );

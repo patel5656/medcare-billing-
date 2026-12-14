@@ -1,6 +1,7 @@
 // src/components/packets/counselor/CounselorCoverPage.jsx
 import React, { useState, useEffect } from 'react';
 import { apiCaseService } from '../../../services/api/apiCaseService';
+import { getEligibleCounselingVisits } from '../../../utils/counselingBillingHelper';
 import fmCounselingLogo from '../../../assets/fm_counseling_logo.png';
 
 export const CounselorCoverPage = ({ blankMode = false, packetData = null, bill = null, readOnly = false, counselingVisits = null }) => {
@@ -16,7 +17,9 @@ export const CounselorCoverPage = ({ blankMode = false, packetData = null, bill 
   const dbGender = packetData?.patient?.gender || packetData?.patient?.sex || packetData?.gender || packetData?.sex || '';
   const dbAccidentDate = packetData?.accidentDate || packetData?.doa || packetData?.dateOfAccident || '';
 
-  const realVisits = counselingVisits && Array.isArray(counselingVisits) ? counselingVisits : null;
+  const realVisits = counselingVisits && Array.isArray(counselingVisits)
+    ? getEligibleCounselingVisits(counselingVisits)
+    : null;
   const visitCount = realVisits ? realVisits.length : null;
   const realEarliestDate = realVisits && realVisits.length > 0 ? realVisits[0]?.date : '';
   const realLatestDate = realVisits && realVisits.length > 0 ? realVisits[realVisits.length - 1]?.date : '';
@@ -43,12 +46,7 @@ export const CounselorCoverPage = ({ blankMode = false, packetData = null, bill 
     ? selectedSessionIds.length
     : (visitCount !== null 
         ? visitCount 
-        : Math.max(
-            completedAppointments.length,
-            completedNotes.length,
-            billLines.length,
-            typeof packetData?.totalCompletedVisits === 'number' ? packetData.totalCompletedVisits : 0
-          ));
+        : completedAppointments.length);
   const dbTotalVisits = String(dynamicCompletedVisits);
 
   const effectiveTotalVisits = (storage.totalVisitsManual && storage.totalVisits !== undefined)

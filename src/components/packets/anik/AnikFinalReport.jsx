@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { formatCurrency } from '../../../utils/billingCalculations';
 import { useSettings } from '../../../utils/settingsCache';
 import { EditableClinicalField } from '../EditableClinicalField';
+import { DoctorSignatureSection } from '../common/DoctorSignatureSection';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
 import { apiClinicalNoteService } from '../../../services/api/apiClinicalNoteService';
 import { apiCaseService } from '../../../services/api/apiCaseService';
@@ -296,11 +297,14 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
               className="hover:bg-slate-50 focus:bg-white"
             />
           </div>
-          <div className="border-t border-slate-300 pt-4 font-mono text-xs">
-            <p className="font-bold text-slate-900">DISCHARGING PHYSICIAN:</p>
-            <p className="mt-4 font-bold text-slate-900 underline">{dischargingPhysicianLine}</p>
-            <p className="text-[10px] text-slate-500">{facilitySignOffLine}</p>
-          </div>
+          <DoctorSignatureSection
+            packetData={packetData}
+            docKey="ANIK_FINAL"
+            readOnly={readOnly}
+            blankMode={blankMode}
+            defaultProviderName={dischargingPhysicianLine}
+            defaultSignatureDate={dischargeDate}
+          />
         </div>
       )}
 

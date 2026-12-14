@@ -12,17 +12,17 @@ const labelCls = 'block text-xs font-bold text-slate-800 mb-1';
 
 const CustomSelect = ({ value, onChange, options, placeholder }) => {
   const [open, setOpen] = useState(false);
-  
+
   return (
     <div className="relative">
-      <div 
+      <div
         className={`${inputCls} flex items-center justify-between cursor-pointer`}
         onClick={() => setOpen(!open)}
       >
         <span>{options.find(o => o.value === value)?.label || placeholder}</span>
         <ChevronDown className="w-4 h-4 text-slate-400" />
       </div>
-      
+
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
@@ -114,8 +114,34 @@ const PostPaymentModal = ({ onClose, onSuccess }) => {
     }));
 
     try {
-      const res = await apiBillingService.getFourBillsByCase(matched.id || matched.caseId);
-      const bills = res?.allBills || [];
+      const res = await apiBillingService.getFourBillsByCase(matched.id || matched.caseId).catch(() => null);
+      let bills = res?.allBills || [];
+      if (bills.length === 0 && matched.caseId && matched.caseId !== matched.id) {
+        const res2 = await apiBillingService.getFourBillsByCase(matched.caseId).catch(() => null);
+        bills = res2?.allBills || [];
+      }
+      if (bills.length === 0 && Array.isArray(matched.bills) && matched.bills.length > 0) {
+        bills = matched.bills;
+      }
+      if (bills.length === 0) {
+        const [provData, apptData] = await Promise.all([
+          apiProviderService.getProviders().catch(() => ({})),
+          apiBillingService.getCaseAppointmentsForBilling(matched.id || matched.caseId).catch(() => [])
+        ]);
+        const provs = Array.isArray(provData) ? provData : Object.values(provData || {});
+        const appts = Array.isArray(apptData) ? apptData : (apptData?.appointments || []);
+        bills = provs.map(p => {
+          const provAppts = appts.filter(a => (a.providerId || '').toLowerCase() === (p.id || '').toLowerCase());
+          const charges = provAppts.reduce((sum, a) => sum + Number(a.fee || a.charge || a.amount || 0), 0);
+          return {
+            id: p.id,
+            providerId: p.id,
+            providerName: p.name,
+            totals: { totalCharges: charges, totalPayments: 0, balanceDue: charges },
+            isProviderFallback: true
+          };
+        });
+      }
       setAvailableStatements(bills);
       if (bills.length > 0) {
         // Prioritize bills with actual balance due > 0
@@ -222,11 +248,10 @@ const PostPaymentModal = ({ onClose, onSuccess }) => {
                 { val: 'ATTORNEY', label: '⚖️ Attorney Settlement' },
                 { val: 'WORKERS_COMP', label: '👷 Workers\' Comp' },
               ].map(opt => (
-                <label 
-                  key={opt.val} 
-                  className={`flex items-center justify-center p-2 rounded-xl border text-xs font-bold transition cursor-pointer text-center ${
-                    form.paymentType === opt.val ? 'bg-teal-50 border-teal-600 text-teal-800 shadow-2xs' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
+                <label
+                  key={opt.val}
+                  className={`flex items-center justify-center p-2 rounded-xl border text-xs font-bold transition cursor-pointer text-center ${form.paymentType === opt.val ? 'bg-teal-50 border-teal-600 text-teal-800 shadow-2xs' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
                 >
                   <input type="radio" name="payType" checked={form.paymentType === opt.val} onChange={() => set('paymentType', opt.val)} className="sr-only" />
                   {opt.label}
@@ -238,7 +263,7 @@ const PostPaymentModal = ({ onClose, onSuccess }) => {
           {/* Dynamic Case & Statement Binding */}
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
             <p className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider">Case &amp; Provider Statement Reference</p>
-            
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Patient Clinical Case *</label>
@@ -341,7 +366,7 @@ const PostPaymentModal = ({ onClose, onSuccess }) => {
               </div>
               <div>
                 <label className={labelCls}>Payment Method</label>
-                <CustomSelect 
+                <CustomSelect
                   value={form.method}
                   onChange={v => set('method', v)}
                   options={[
@@ -387,7 +412,7 @@ const PostPaymentModal = ({ onClose, onSuccess }) => {
                 )}
               </div>
             </div>
-            
+
             <div className="mt-3">
               <label className={labelCls}>Additional ERA / Reference Number</label>
               <input className={inputCls} value={form.referenceNumber} onChange={e => set('referenceNumber', e.target.value)} placeholder="e.g. ERA-2026-081" />
@@ -495,16 +520,46 @@ const PostAdjustmentModal = ({ onClose, onSuccess }) => {
     setForm(p => ({ ...p, caseId: matched.id || matched.caseId }));
 
     try {
-      const res = await apiBillingService.getFourBillsByCase(matched.id || matched.caseId);
-      const bills = res?.allBills || [];
+      const res = await apiBillingService.getFourBillsByCase(matched.id || matched.caseId).catch(() => null);
+      let bills = res?.allBills || [];
+      if (bills.length === 0 && matched.caseId && matched.caseId !== matched.id) {
+        const res2 = await apiBillingService.getFourBillsByCase(matched.caseId).catch(() => null);
+        bills = res2?.allBills || [];
+      }
+      if (bills.length === 0 && Array.isArray(matched.bills) && matched.bills.length > 0) {
+        bills = matched.bills;
+      }
+      if (bills.length === 0) {
+        const [provData, apptData] = await Promise.all([
+          apiProviderService.getProviders().catch(() => ({})),
+          apiBillingService.getCaseAppointmentsForBilling(matched.id || matched.caseId).catch(() => [])
+        ]);
+        const provs = Array.isArray(provData) ? provData : Object.values(provData || {});
+        const appts = Array.isArray(apptData) ? apptData : (apptData?.appointments || []);
+        bills = provs.map(p => {
+          const provAppts = appts.filter(a => (a.providerId || '').toLowerCase() === (p.id || '').toLowerCase());
+          const charges = provAppts.reduce((sum, a) => sum + Number(a.fee || a.charge || a.amount || 0), 0);
+          return {
+            id: p.id,
+            providerId: p.id,
+            providerName: p.name,
+            totals: { totalCharges: charges, totalPayments: 0, balanceDue: charges },
+            isProviderFallback: true
+          };
+        });
+      }
       setAvailableStatements(bills);
       if (bills.length > 0) {
-        setSelectedStatement(bills[0]);
+        const activeBill = bills.find(b => (b.totals?.balanceDue || 0) > 0) || bills[0];
+        setSelectedStatement(activeBill);
         setForm(p => ({
           ...p,
-          linkedBillId: bills[0].id,
-          applyToStatement: bills[0].statementNumber ? `Statement #${bills[0].statementNumber}` : bills[0].id
+          linkedBillId: activeBill.id,
+          applyToStatement: activeBill.statementNumber ? `Statement #${activeBill.statementNumber}` : activeBill.id
         }));
+      } else {
+        setSelectedStatement(null);
+        setForm(p => ({ ...p, linkedBillId: '', applyToStatement: '' }));
       }
     } catch (e) {
       console.error(e);
@@ -523,8 +578,8 @@ const PostAdjustmentModal = ({ onClose, onSuccess }) => {
       return;
     }
 
-    const maxBalance = selectedStatement?.totals?.balanceDue !== undefined 
-      ? Number(selectedStatement.totals.balanceDue) 
+    const maxBalance = selectedStatement?.totals?.balanceDue !== undefined
+      ? Number(selectedStatement.totals.balanceDue)
       : 0;
     const totalAdjustments = selectedStatement?.totals?.totalAdjustments !== undefined
       ? Number(selectedStatement.totals.totalAdjustments)
@@ -595,15 +650,15 @@ const PostAdjustmentModal = ({ onClose, onSuccess }) => {
 
           <div>
             <label className={labelCls}>Apply to Statement / Provider Ledger *</label>
-            <select 
-              value={form.linkedBillId} 
+            <select
+              value={form.linkedBillId}
               onChange={e => {
                 const matched = availableStatements.find(b => b.id === e.target.value);
                 if (matched) {
                   setSelectedStatement(matched);
                   setForm(p => ({ ...p, linkedBillId: matched.id, applyToStatement: matched.statementNumber || matched.id }));
                 }
-              }} 
+              }}
               className={inputCls}
             >
               {availableStatements.map(b => (
@@ -656,11 +711,11 @@ export const PaymentsAndAdjustmentsPage = () => {
   const loadData = () => {
     apiBillingService.getOverviewStats().then(res => {
       if (res?.kpis) setStats(res.kpis);
-    }).catch(() => {});
+    }).catch(() => { });
 
     apiBillingService.getPaymentsList().then(txs => {
       if (txs && txs.length > 0) setDbTransactions(txs);
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   useEffect(() => {
@@ -670,13 +725,13 @@ export const PaymentsAndAdjustmentsPage = () => {
   const displayPayments = dbTransactions.filter(t => !t.type.includes('Adjustment') && !t.type.includes('Write-off'));
   const displayAdjustments = dbTransactions.filter(t => t.type.includes('Adjustment') || t.type.includes('Write-off'));
 
-  const filteredPayments = displayPayments.filter(p => 
+  const filteredPayments = displayPayments.filter(p =>
     p.patient?.toLowerCase().includes(search.toLowerCase()) ||
     p.provider?.toLowerCase().includes(search.toLowerCase()) ||
     p.ref?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const filteredAdjustments = displayAdjustments.filter(a => 
+  const filteredAdjustments = displayAdjustments.filter(a =>
     a.patient?.toLowerCase().includes(search.toLowerCase()) ||
     a.provider?.toLowerCase().includes(search.toLowerCase()) ||
     a.reason?.toLowerCase().includes(search.toLowerCase())
@@ -733,17 +788,15 @@ export const PaymentsAndAdjustmentsPage = () => {
         <div className="flex border-b border-slate-200">
           <button
             onClick={() => setActiveTab('payments')}
-            className={`px-5 py-3 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'payments' ? 'border-b-2 border-teal-600 text-teal-800 bg-teal-50/50' : 'text-slate-500 hover:text-slate-700'
-            }`}
+            className={`px-5 py-3 text-xs font-bold transition cursor-pointer ${activeTab === 'payments' ? 'border-b-2 border-teal-600 text-teal-800 bg-teal-50/50' : 'text-slate-500 hover:text-slate-700'
+              }`}
           >
             Insurance &amp; Patient Payments ({displayPayments.length})
           </button>
           <button
             onClick={() => setActiveTab('adjustments')}
-            className={`px-5 py-3 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'adjustments' ? 'border-b-2 border-teal-600 text-teal-800 bg-teal-50/50' : 'text-slate-500 hover:text-slate-700'
-            }`}
+            className={`px-5 py-3 text-xs font-bold transition cursor-pointer ${activeTab === 'adjustments' ? 'border-b-2 border-teal-600 text-teal-800 bg-teal-50/50' : 'text-slate-500 hover:text-slate-700'
+              }`}
           >
             Write-Offs &amp; Adjustments ({displayAdjustments.length})
           </button>

@@ -406,7 +406,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
     if (key === 'DavCoverPage') return <DavCoverPage readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} bill={bill} serviceLines={bill ? (bill.serviceLines || bill.items) : []} cmsClaims={cmsClaims} />;
     if (key === 'DavEswtProcedureForm') return <DavEswtProcedureForm pageIndex={pageDef.pageIndex !== undefined ? pageDef.pageIndex : (pageDef.pageNumber ? pageDef.pageNumber - 8 : 0)} formPage={pageDef.formPage || (pageDef.pageIndex !== undefined ? pageDef.pageIndex + 1 : (pageDef.pageNumber ? pageDef.pageNumber - 7 : 1))} dos={blankPracticeMode ? '' : pageDef.dos} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} procedureData={effectiveCase?.procedures?.[pageDef.pageIndex !== undefined ? pageDef.pageIndex : 0]} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
     if (key === 'DavProgressNote') return <DavProgressNote notePage={pageDef.notePage} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} serviceLines={bill ? (bill.serviceLines || bill.items) : []} />;
-    if (key === 'DavFinalNarrative') return <DavFinalNarrative reportPage={pageDef.reportPage} blankMode={blankPracticeMode} packetData={effectiveCase} />;
+    if (key === 'DavFinalNarrative') return <DavFinalNarrative reportPage={pageDef.reportPage} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} />;
 
     // JOSMIC Components
     if (key === 'JosmicCoverPage') {
@@ -505,9 +505,9 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
       
       {/* TOOLBAR CONTROLS (Hidden during printing) */}
       {activeTabFilter !== 'AI DOCTOR NOTE' && (
-      <div className="sticky top-0 z-20 print:hidden py-1">
-        {/* Solid background blocker contained cleanly inside sticky toolbar bounds */}
-        <div className="absolute inset-0 bg-[#f8fafc] z-[-1] pointer-events-none"></div>
+      <div className="sticky top-0 z-20 print:hidden pt-0 pb-1">
+        {/* Solid background blocker extending above sticky top-0 to cover scroll container padding */}
+        <div className="absolute -top-8 bottom-0 -inset-x-2 bg-[#f8fafc] z-[-1] pointer-events-none"></div>
         <div className="bg-slate-900 text-white p-3 sm:p-4 rounded-xl border border-slate-800 shadow-xl space-y-3">
         
         {/* Top Header Line */}

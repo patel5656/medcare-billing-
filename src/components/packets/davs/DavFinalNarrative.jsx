@@ -1,8 +1,15 @@
 // src/components/packets/davs/DavFinalNarrative.jsx
-import React from 'react';
+import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
+import { DoctorSignatureSection } from '../common/DoctorSignatureSection';
+import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
+import { apiClinicalNoteService } from '../../../services/api/apiClinicalNoteService';
+import { apiCaseService } from '../../../services/api/apiCaseService';
+import { useUIStore } from '../../../store/uiStore';
 
-export const DavFinalNarrative = ({ reportPage = 1, blankMode = false, packetData = null }) => {
+export const DavFinalNarrative = ({ reportPage = 1, readOnly = false, blankMode = false, packetData = null }) => {
+  const [, setLocalVersion] = useState(0);
+  const { addToast } = useUIStore ? useUIStore() : { addToast: () => {} };
   const narrative = packetData?.narrativeReport || packetData?.finalNarrative || packetData?.finalReport || {};
 
   // Patient Name
@@ -70,8 +77,60 @@ export const DavFinalNarrative = ({ reportPage = 1, blankMode = false, packetDat
   };
   const footerDetails = getFooterDetails();
 
+  const handleAutoDraftAi = async () => {
+    if (!packetData || !packetData.id) return;
+    const inputData = {
+      patientName,
+      dos: dischargeDos || new Date().toLocaleDateString(),
+      accidentDate: packetData.accidentDate || '',
+      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
+      complaints: packetData.chiefComplaint || packetData.painDescription || 'Musculoskeletal pain following collision',
+      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical Spine, Lumbar Spine',
+      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
+      compiledDocumentation: `SHOCKWAVE (ESWT) NARRATIVE DISCHARGE REPORT.
+Total ESWT Sessions: ${eswtSessionsText || 'Completed'}.
+Discharge DOS: ${dischargeDos || 'Current'}.
+Patient presents following collision on ${packetData.accidentDate || 'recent date'}.`
+    };
+
+    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
+    let parsed = {};
+    try {
+      const text = res.draftText || '';
+      const match = text.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+      else parsed = { chiefComplaint: text };
+    } catch (e) {
+      parsed = { chiefComplaint: res.draftText };
+    }
+
+    const newFinal = {
+      ...(packetData.clinicalDocStorage?.DAVS_FINAL || {}),
+      page1Summary: parsed.treatmentsAdministered || `Completed documented course of Extracorporeal Shockwave Therapy (ESWT) (${eswtSessionsText || 'prescribed sessions'}) targeting affected musculoskeletal regions.`,
+      page2Summary: parsed.objectiveFindings || 'Re-examination demonstrates clinically significant improvement in active range of motion, reduced myofascial trigger point tenderness, and decreased pain intensity.',
+      page3Summary: parsed.clinicalAssessment || 'Maximum Medical Improvement (MMI) achieved with respect to ESWT care. Patient discharged with home exercise program and follow-up instructions.'
+    };
+
+    const currentStorage = packetData.clinicalDocStorage || {};
+    const updatedStorage = { ...currentStorage, DAVS_FINAL: newFinal };
+    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
+    packetData.clinicalDocStorage = updatedStorage;
+    if (addToast) addToast('AI Shockwave Narrative generated successfully!', 'success');
+    setLocalVersion(v => v + 1);
+  };
+
   return (
     <div className="w-[850px] max-w-full relative bg-white text-slate-900 font-sans shadow-2xl mx-auto border border-slate-300 p-8 space-y-6 flex flex-col print:w-full print:max-w-none print:h-auto print:min-h-0 print:p-0 print:m-0 print:border-none print:shadow-none" style={{ width: '850px', minHeight: '1100px' }}>
+      {!readOnly && !blankMode && packetData && (
+        <AiAutoDraftToolbar
+          title="AI Shockwave (ESWT) Narrative Scribe"
+          badge="Pages 1–3"
+          subtitle="Auto-synthesize ESWT discharge summary, outcomes & clinical response"
+          hasExistingContent={Boolean(packetData?.clinicalDocStorage?.DAVS_FINAL?.[`page${reportPage}Summary`])}
+          readOnly={readOnly || blankMode}
+          onDraft={handleAutoDraftAi}
+        />
+      )}
       <div className="flex justify-between items-start border-b border-slate-300 pb-4">
         <div>
           <h1 className="text-lg font-black text-[#722F37] uppercase italic">SHOCKWAVE</h1>
@@ -102,11 +161,14 @@ export const DavFinalNarrative = ({ reportPage = 1, blankMode = false, packetDat
           />
         </div>
 
-        <div className="border-t border-slate-300 pt-4 font-mono text-xs">
-          <p className="font-bold text-slate-900">DISCHARGING PHYSICIAN SIGNATURE:</p>
-          <p className="mt-4 font-bold text-slate-900 underline">{physicianName}</p>
-          <p className="text-[10px] text-slate-500">{footerDetails}</p>
-        </div>
+        <DoctorSignatureSection
+          packetData={packetData}
+          docKey="DAVS_FINAL"
+          readOnly={readOnly}
+          blankMode={blankMode}
+          defaultProviderName={physicianName}
+          defaultSignatureDate={dischargeDos}
+        />
       </div>
     </div>
   );

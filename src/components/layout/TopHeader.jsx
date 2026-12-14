@@ -215,7 +215,7 @@ export const TopHeader = () => {
                   <option value="ALL">All Practice Providers ({providersList.length} Modalities)</option>
                   {providersList.map((prov) => {
                     const pName = prov.name?.trim() || '';
-                    const displayName = pName.startsWith('FM') ? pName : `FM ${pName}`;
+                    const displayName = (pName.startsWith('FM') || pName.startsWith('Shockwave')) ? pName : `FM ${pName}`;
                     return (
                       <option key={prov.id} value={prov.id}>
                         {displayName} {prov.isPlaceholder ? '(Pending Docs)' : ''}

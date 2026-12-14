@@ -1,7 +1,10 @@
 // src/components/packets/tecar/TecarAssessmentForm.jsx
 import React, { useState, useEffect } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
+import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
+import { apiClinicalNoteService } from '../../../services/api/apiClinicalNoteService';
 import { apiCaseService } from '../../../services/api/apiCaseService';
+import { useUIStore } from '../../../store/uiStore';
 
 const getPainScore = (packetData) => {
   if (!packetData) return null;
@@ -36,6 +39,8 @@ const TISSUE_ITEMS = [
 ];
 
 export const TecarAssessmentForm = ({ readOnly = false, blankMode = false, packetData = null, serviceLines = [] }) => {
+  const [, setLocalVersion] = useState(0);
+  const { addToast } = useUIStore ? useUIStore() : { addToast: () => {} };
   const storage = packetData?.clinicalDocStorage?.['TECAR_ASSESSMENT'] || {};
   const patientNameVal = blankMode || !packetData ? '' : (packetData.patientName || '');
   const evalDateVal = blankMode || !packetData ? '' : (packetData.initialDate || packetData.evalDate || packetData.assessmentDate || '');
@@ -112,8 +117,59 @@ export const TecarAssessmentForm = ({ readOnly = false, blankMode = false, packe
   const palpationRomText = blankMode || !packetData ? '' : (storage.palpationRom || packetData.palpationRom || packetData.palpationFindings || packetData.romFindings || packetData.physicalExam?.rom || '');
   const treatmentPlanText = blankMode || !packetData ? '' : (storage.treatmentPlan || packetData.tecarTreatmentPlan || packetData.treatmentPlan || packetData.plan || '');
 
+  const handleAutoDraftAi = async () => {
+    if (!packetData || !packetData.id) return;
+    const inputData = {
+      patientName: patientNameVal,
+      dos: evalDateVal || new Date().toLocaleDateString(),
+      accidentDate: packetData.accidentDate || '',
+      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
+      complaints: packetData.chiefComplaint || packetData.painDescription || 'Musculoskeletal pain and tissue restriction',
+      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical Spine, Lumbar Spine',
+      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
+      compiledDocumentation: `FM TECAR THERAPY ASSESSMENT (Capacitive & Resistive Energy Transfer).
+Patient: ${patientNameVal}. Eval Date: ${evalDateVal || 'Current'}.
+Pain Score: ${painScore !== null ? painScore : 'Not recorded'}/10.`
+    };
+
+    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
+    let parsed = {};
+    try {
+      const text = res.draftText || '';
+      const match = text.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+      else parsed = { chiefComplaint: text };
+    } catch (e) {
+      parsed = { chiefComplaint: res.draftText };
+    }
+
+    const newAssessment = {
+      ...(packetData.clinicalDocStorage?.TECAR_ASSESSMENT || {}),
+      painLocationQuality: parsed.chiefComplaint || 'Localized aching and myofascial tightness in affected cervical/lumbar musculature, aggravated by movement.',
+      palpationRom: parsed.objectiveFindings || 'Palpation reveals hypertonicity, localized edema, and myofascial trigger points with restricted active range of motion.',
+      treatmentPlan: parsed.treatmentPlan || 'Initiate Capacitive (CET) and Resistive (RET) TECAR therapy targeting deep and superficial tissue layers to reduce spasm and improve perfusion.'
+    };
+
+    const currentStorage = packetData.clinicalDocStorage || {};
+    const updatedStorage = { ...currentStorage, TECAR_ASSESSMENT: newAssessment };
+    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
+    packetData.clinicalDocStorage = updatedStorage;
+    if (addToast) addToast('AI TECAR Assessment generated successfully!', 'success');
+    setLocalVersion(v => v + 1);
+  };
+
   return (
     <div className="w-[850px] max-w-full relative bg-white text-slate-900 font-sans shadow-2xl mx-auto border border-slate-300 p-8 space-y-6 flex flex-col print:w-full print:max-w-none print:h-auto print:min-h-0 print:p-0 print:m-0 print:border-none print:shadow-none" style={{ width: '850px', minHeight: '1100px' }}>
+      {!readOnly && !blankMode && packetData && (
+        <AiAutoDraftToolbar
+          title="AI TECAR Assessment Scribe"
+          badge="Clinical Eval"
+          subtitle="Auto-synthesize subjective complaints, palpation/ROM & TECAR treatment plan"
+          hasExistingContent={Boolean(storage.painLocationQuality || storage.palpationRom || storage.treatmentPlan)}
+          readOnly={readOnly || blankMode}
+          onDraft={handleAutoDraftAi}
+        />
+      )}
       {/* Header */}
       <div className="border-b-2 border-[#722F37] pb-4 mb-6 text-center">
         <h1 className="text-2xl font-black uppercase text-slate-900 tracking-tight" style={{ fontFamily: 'serif' }}>FM TECAR THERAPY ASSESSMENT</h1>

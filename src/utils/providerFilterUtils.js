@@ -3,7 +3,7 @@
 export const KNOWN_PROVIDERS_MAP = {
   'prov-anik': 'FM Laser Therapy',
   'prov-counselor': 'FM Counselor Practice',
-  'prov-davs': "FM DAV'S Anatomy",
+  'prov-davs': 'Shockwave (ESWT Shockwave Form)',
   'prov-josmic': 'FM HEALTH AND WELLNESS CENTER',
   'prov-tecar': 'FM TECAR Radiofrequency Practice',
   'prov-tpi': 'FM Trigger Point Injection Practice',
@@ -49,7 +49,7 @@ export const getProviderDisplayName = (providerId, providersMap = {}) => {
   if (!providerId || providerId === 'ALL') return 'All Practice Providers';
   if (providersMap[providerId]?.name) {
     const name = providersMap[providerId].name.trim();
-    return name.startsWith('FM') ? name : `FM ${name}`;
+    return (name.startsWith('FM') || name.startsWith('Shockwave')) ? name : `FM ${name}`;
   }
   return KNOWN_PROVIDERS_MAP[providerId] || providerId;
 };

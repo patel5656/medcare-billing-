@@ -5,7 +5,7 @@ import { apiAppointmentService } from '../../../services/api/apiAppointmentServi
 import fmCounselingLogo from '../../../assets/fm_counseling_logo.png';
 
 export { filterAndSortCounselingVisits } from '../../../utils/counselingBillingHelper';
-import { filterAndSortCounselingVisits } from '../../../utils/counselingBillingHelper';
+import { filterAndSortCounselingVisits, getEligibleCounselingVisits, resolveVisitBillingRows } from '../../../utils/counselingBillingHelper';
 
 export const CounselorTreatmentSummaryForm = ({ 
   blankMode = false, 
@@ -73,9 +73,10 @@ export const CounselorTreatmentSummaryForm = ({
     packetData?.clinicalDocStorage?.['FM_COUNSELING_FORM_9']?.selectedVisitIds || 
     null;
 
+  const completedVisits = getEligibleCounselingVisits(counselingVisits);
   const effectiveCounselingVisits = Array.isArray(selectedSessionIds) && selectedSessionIds.length > 0
-    ? counselingVisits.filter(v => selectedSessionIds.includes(v.id))
-    : counselingVisits;
+    ? completedVisits.filter(v => selectedSessionIds.includes(v.id))
+    : completedVisits;
 
   // Dynamic calculations based strictly on real counseling visits
   const visitCount = effectiveCounselingVisits.length;
@@ -93,7 +94,7 @@ export const CounselorTreatmentSummaryForm = ({
   }
 
   // Determine initial evaluation date
-  const evalVisit = counselingVisits.find(v => 
+  const evalVisit = effectiveCounselingVisits.find(v => 
     (v.cptCode || '').includes('90791') || 
     (v.appointmentType || '').toLowerCase().includes('evaluation') ||
     (v.appointmentType || '').toLowerCase().includes('initial')
@@ -506,41 +507,39 @@ export const CounselorTreatmentSummaryForm = ({
           <div className="col-span-2 text-center uppercase tracking-wider">Total</div>
         </div>
         <div className="divide-y divide-slate-200 text-xs">
-          {/* Line 1: 90791 */}
-          <div className="grid grid-cols-12 px-3 py-2 bg-white items-center">
-            <div className="col-span-2 font-bold text-slate-900">90791</div>
-            <div className="col-span-5 text-slate-800">Psychiatric Diagnostic Evaluation</div>
-            <div className="col-span-1 text-center font-medium text-slate-900">
-              {blankMode ? '' : formData.evalUnits}
-            </div>
-            <div className="col-span-2 text-center text-slate-900">
-              {blankMode ? '' : formData.evalRate}
-            </div>
-            <div className="col-span-2 text-center font-bold text-slate-950">
-              {blankMode ? '' : formData.evalTotal}
-            </div>
-          </div>
-          {/* Line 2: 90837 */}
-          <div className="grid grid-cols-12 px-3 py-2 bg-white items-center">
-            <div className="col-span-2 font-bold text-slate-900">90837</div>
-            <div className="col-span-5 text-slate-800">Individual Psychotherapy, 60Minutes</div>
-            <div className="col-span-1 text-center font-medium text-slate-900">
-              {blankMode ? '' : formData.therapyUnits}
-            </div>
-            <div className="col-span-2 text-center text-slate-900">
-              {blankMode ? '' : formData.therapyRate}
-            </div>
-            <div className="col-span-2 text-center font-bold text-slate-950">
-              {blankMode ? '' : formData.therapyTotal}
-            </div>
-          </div>
-          {/* Total Row */}
-          <div className="grid grid-cols-12 px-3 py-2 bg-[#f8d7da] text-[#722F37] font-bold items-center">
-            <div className="col-span-7 tracking-wider">TOTAL</div>
-            <div className="col-span-1 text-center">{blankMode ? '' : formData.totalVisits}</div>
-            <div className="col-span-2"></div>
-            <div className="col-span-2 text-center">{blankMode ? '' : formData.totalCharges}</div>
-          </div>
+          {(() => {
+            const cptRows = blankMode ? [] : effectiveCounselingVisits.flatMap(v => resolveVisitBillingRows(v, bill));
+            const totalUnits = cptRows.reduce((s, r) => s + (Number(r.units) || 1), 0);
+            const totalAmt = cptRows.reduce((s, r) => s + (Number(r.chargeNum) || 0), 0);
+            return (
+              <>
+                {cptRows.length === 0 ? (
+                  <div className="grid grid-cols-12 px-3 py-2 bg-white items-center text-slate-400 italic">
+                    <div className="col-span-12 text-center">
+                      {blankMode ? '\u00A0' : 'No completed Counselor CPT billing lines'}
+                    </div>
+                  </div>
+                ) : (
+                  cptRows.map((row, idx) => (
+                    <div key={`${row.dos}-${row.cpt}-${idx}`} className="grid grid-cols-12 px-3 py-2 bg-white items-center">
+                      <div className="col-span-2 font-bold text-slate-900">{row.cpt}</div>
+                      <div className="col-span-5 text-slate-800">{row.desc}</div>
+                      <div className="col-span-1 text-center font-medium text-slate-900">{row.units || 1}</div>
+                      <div className="col-span-2 text-center text-slate-900">${Number(row.unitCharge || 0).toFixed(2)}</div>
+                      <div className="col-span-2 text-center font-bold text-slate-950">{row.charge}</div>
+                    </div>
+                  ))
+                )}
+                {/* Total Row */}
+                <div className="grid grid-cols-12 px-3 py-2 bg-[#f8d7da] text-[#722F37] font-bold items-center">
+                  <div className="col-span-7 tracking-wider">TOTAL</div>
+                  <div className="col-span-1 text-center">{blankMode ? '' : totalUnits}</div>
+                  <div className="col-span-2"></div>
+                  <div className="col-span-2 text-center">{blankMode ? '' : `$${totalAmt.toFixed(2)}`}</div>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 

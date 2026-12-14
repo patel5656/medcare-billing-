@@ -192,7 +192,7 @@ export const AssessmentsAndFormsPage = () => {
       </div>
 
       {/* Modality Tabs */}
-      <div className="modality-tabs-bar relative z-20 flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto print:hidden">
+      <div className="modality-tabs-bar relative z-20 flex items-center gap-2 bg-white p-1.5 pb-2 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto print:hidden [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-thumb]:rounded-full">
         {visibleTabs.map(tab => (
           <button
             key={tab.id}
