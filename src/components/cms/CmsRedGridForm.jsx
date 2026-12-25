@@ -33,30 +33,40 @@ const FieldInput = ({ defaultValue = '', placeholder = '', className = '', readO
 
   if (multiline) {
     return (
-      <textarea
+      <>
+        <textarea
+          value={val}
+          onChange={(e) => {
+            setVal(e.target.value);
+            if (onChange) onChange(e.target.value);
+          }}
+          placeholder={placeholder}
+          className={`${baseClasses} resize-none overflow-hidden print:hidden [[data-exporting-pdf='true']_&]:hidden ${className}`}
+          rows={val.split('\n').length > 2 ? val.split('\n').length : 2}
+        />
+        <div className={`hidden print:block [[data-exporting-pdf='true']_&]:block w-full whitespace-pre-wrap break-words text-slate-900 font-mono font-bold uppercase leading-tight ${className}`}>
+          {val}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <input
+        type="text"
         value={val}
         onChange={(e) => {
           setVal(e.target.value);
           if (onChange) onChange(e.target.value);
         }}
         placeholder={placeholder}
-        className={`${baseClasses} resize-none overflow-hidden ${className}`}
-        rows={val.split('\n').length > 2 ? val.split('\n').length : 2}
+        className={`${baseClasses} print:hidden [[data-exporting-pdf='true']_&]:hidden ${className}`}
       />
-    );
-  }
-
-  return (
-    <input
-      type="text"
-      value={val}
-      onChange={(e) => {
-        setVal(e.target.value);
-        if (onChange) onChange(e.target.value);
-      }}
-      placeholder={placeholder}
-      className={`${baseClasses} ${className}`}
-    />
+      <span className={`hidden print:inline-block [[data-exporting-pdf='true']_&]:inline-block w-full whitespace-pre-wrap break-words text-slate-900 font-mono font-bold uppercase leading-tight ${className}`}>
+        {val}
+      </span>
+    </>
   );
 };
 
@@ -331,7 +341,12 @@ export const CmsRedGridForm = ({ claim: rawClaim = null, blankMode = false, read
           !readOnly && !blankMode ? 'group-hover:border-red-700 group-hover:bg-red-50/50' : ''
         }`}
       >
-        {isChecked ? <span style={{ transform: readOnly ? 'translateY(-1.5px)' : 'none', display: 'inline-block' }}>X</span> : ''}
+        {isChecked ? (
+          <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block text-slate-950" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+          </svg>
+        ) : null}
       </span>
     );
 
@@ -1001,15 +1016,15 @@ export const CmsRedGridForm = ({ claim: rawClaim = null, blankMode = false, read
               const tDos = formatDos(line.toDos || line.fromDos || line.dos || claim.dos);
 
               return (
-                <div key={idx} className="h-[25px] min-h-[25px] max-h-[25px] flex flex-col justify-between relative px-0.5 py-0 overflow-visible">
+                <div key={idx} className="h-[32px] min-h-[32px] max-h-[32px] flex flex-col justify-between relative px-0.5 py-0 overflow-visible">
                   {/* Left Outside Margin Line Number (1-6) */}
                   <span className="absolute -left-3.5 top-1/2 -translate-y-1/2 w-3 text-center font-sans font-bold text-[9.5px] text-[#991b1b] select-none pointer-events-none">
                     {idx + 1}
                   </span>
 
-                  <div className="h-full flex flex-col justify-between overflow-visible">
+                  <div className="h-full flex flex-col justify-between py-0.5 overflow-visible">
                     {/* Top Sub-line: Note / Rendering Provider ID (Upper 24J) */}
-                    <div className="grid grid-cols-12 items-center text-[7px] font-bold leading-none h-[9px] overflow-visible">
+                    <div className="grid grid-cols-12 items-center text-[7px] font-bold leading-none min-h-[11px] overflow-visible">
                       <div className="col-span-11 text-slate-700 uppercase tracking-tight overflow-hidden text-ellipsis whitespace-nowrap pl-1">
                         {line.note && <span>Note: {line.note}</span>}
                       </div>
@@ -1017,13 +1032,13 @@ export const CmsRedGridForm = ({ claim: rawClaim = null, blankMode = false, read
                         <div className="flex-1"></div>
                         <div className="flex-1"></div>
                         <div className="flex-[2] h-full flex items-center justify-center overflow-visible">
-                          <FieldInput defaultValue={hasData ? (line.renderingId || '') : ''} readOnly={readOnly} className="w-full text-center text-[7.5px] leading-tight" />
+                          <FieldInput defaultValue={hasData ? (line.renderingId || '') : ''} readOnly={readOnly} className="w-full text-center text-[7.5px] leading-none" />
                         </div>
                       </div>
                     </div>
 
                     {/* Bottom Line: Main Grid Data */}
-                    <div className="grid grid-cols-12 text-center items-center font-bold h-[14px] leading-tight overflow-visible">
+                    <div className="grid grid-cols-12 text-center items-center font-bold min-h-[16px] pb-0.5 leading-none overflow-visible">
                       {/* 24.A Dates of Service */}
                       <div className="col-span-3 text-[9px] border-r border-[#b91c1c]/20 flex items-center overflow-visible">
                         <div className="w-1/2 flex px-0.5 border-r border-slate-300 items-center overflow-visible">
@@ -1142,35 +1157,35 @@ export const CmsRedGridForm = ({ claim: rawClaim = null, blankMode = false, read
         </div>
 
         {/* 🔴 ROW 10: BOXES 31, 32, 33 */}
-        <div className="grid grid-cols-12 text-[7.5px] font-bold text-[#991b1b] font-mono h-14 overflow-visible">
-          <div className="col-span-4 border-r border-[#b91c1c] pr-1 flex flex-col justify-between p-0.5 overflow-visible">
+        <div className="grid grid-cols-12 text-[7.5px] font-bold text-[#991b1b] font-mono min-h-[68px] overflow-visible">
+          <div className="col-span-4 border-r border-[#b91c1c] px-1 pt-0.5 pb-1.5 flex flex-col justify-between overflow-visible">
             <div>
               <span className="leading-none block text-[7px]">31. SIGNATURE OF PHYSICIAN OR SUPPLIER INCLUDING DEGREES OR CREDENTIALS</span>
               <span className="text-[5.5px] font-normal leading-tight block text-slate-500">(I certify that the statements on the reverse apply to this bill and are made a part thereof.)</span>
             </div>
-            <div className="flex justify-between items-end mt-0.5 overflow-visible">
+            <div className="flex justify-between items-end mt-1 overflow-visible">
               <SignatureFieldInput defaultValue={c(claim.box31ProviderSignature || '')} onChange={(val) => { if (claim) { claim.box31ProviderSignature = val; if (onSignatureChange) onSignatureChange(claim); } }} readOnly={readOnly} className="font-bold text-[8.5px] w-2/3 leading-tight overflow-visible" />
               <FieldInput defaultValue={blankMode || !claim.box31Date ? '' : `DATE ${claim.box31Date}`} readOnly={readOnly} className="text-[7.5px] text-slate-600 w-1/3 text-right leading-tight overflow-visible" />
             </div>
           </div>
 
-          <div className="col-span-4 border-r border-[#b91c1c] px-1 flex flex-col justify-between p-0.5 relative overflow-visible">
+          <div className="col-span-4 border-r border-[#b91c1c] px-1 pt-0.5 pb-1 flex flex-col justify-between overflow-visible">
             <div className="overflow-visible">
               <span className="text-[7px] block leading-none">32. SERVICE FACILITY LOCATION INFORMATION</span>
               <FieldInput defaultValue={c(claim.box32Facility || '')} readOnly={readOnly} multiline={true} className="font-bold text-[7.5px] sm:text-[8px] mt-0.5 leading-[1.15] overflow-visible" />
             </div>
-            <div className="flex justify-between text-[6.5px] border-t border-[#b91c1c]/40 pt-0.5 absolute bottom-0.5 left-0 right-0 px-1 overflow-visible leading-none">
+            <div className="flex justify-between text-[6.5px] border-t border-[#b91c1c]/40 pt-0.5 mt-1 overflow-visible leading-tight">
               <span>a. <span className="font-mono text-slate-900 text-[7.5px] font-bold">{c(claim.box32Npi || claim.box32aNpi)}</span></span>
               <span>b.</span>
             </div>
           </div>
 
-          <div className="col-span-4 pl-1 flex flex-col justify-between p-0.5 relative overflow-visible">
+          <div className="col-span-4 px-1 pt-0.5 pb-1 flex flex-col justify-between overflow-visible">
             <div className="overflow-visible">
               <span className="text-[7px] block leading-none">33. BILLING PROVIDER INFO &amp; PH # {c(claim.box33Phone || '')}</span>
               <FieldInput defaultValue={c(claim.box33BillingProvider || '')} readOnly={readOnly} multiline={true} className="font-bold text-[7.5px] sm:text-[8px] mt-0.5 leading-[1.15] overflow-visible" />
             </div>
-            <div className="flex justify-between text-[6.5px] border-t border-[#b91c1c]/40 pt-0.5 absolute bottom-0.5 left-0 right-0 px-1 overflow-visible leading-none">
+            <div className="flex justify-between text-[6.5px] border-t border-[#b91c1c]/40 pt-0.5 mt-1 overflow-visible leading-tight">
               <span>a. <span className="font-mono text-slate-900 text-[7.5px] font-bold">{c(claim.box33Npi)}</span></span>
               <span>b.</span>
             </div>

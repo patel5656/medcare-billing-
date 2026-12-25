@@ -67,7 +67,7 @@ export const TpiCoverPage = ({ readOnly = false, blankMode = false, packetData =
         <div className="grid grid-cols-2 gap-x-8 gap-y-3 font-mono text-xs">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">NAME:</span>
-            <div className="flex-1 border-b border-slate-400 min-w-[120px] text-slate-900">
+            <div className="flex-1 border-b border-slate-400 min-w-[120px] pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TPI_COVER"
@@ -82,7 +82,7 @@ export const TpiCoverPage = ({ readOnly = false, blankMode = false, packetData =
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">Date of Birth:</span>
-            <div className="flex-1 border-b border-slate-400 min-w-[100px] text-slate-900">
+            <div className="flex-1 border-b border-slate-400 min-w-[100px] pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TPI_COVER"
@@ -97,7 +97,7 @@ export const TpiCoverPage = ({ readOnly = false, blankMode = false, packetData =
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">Date of Accident:</span>
-            <div className="flex-1 border-b border-slate-400 text-slate-900">
+            <div className="flex-1 border-b border-slate-400 pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TPI_COVER"
@@ -112,7 +112,7 @@ export const TpiCoverPage = ({ readOnly = false, blankMode = false, packetData =
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">Initial Date:</span>
-            <div className="flex-1 border-b border-slate-400 text-slate-900">
+            <div className="flex-1 border-b border-slate-400 pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TPI_COVER"

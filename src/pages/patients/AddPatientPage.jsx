@@ -155,6 +155,7 @@ const INITIAL_FORM_DATA = {
   selectedInjuryAreas: [],
   otherInjuryAreaSpecify: '',
   accidentDate: '',
+  treatmentLocation: 'houston',
   mechanismOfInjury: '',
   patientNotes: '',
   hipaaConsentSigned: false
@@ -752,6 +753,17 @@ export const AddPatientPage = () => {
                     placeholder="77036"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Treatment Location</label>
+                  <select
+                    className={inputCls}
+                    value={formData.treatmentLocation || 'houston'}
+                    onChange={e => set('treatmentLocation', e.target.value)}
+                  >
+                    <option value="houston">Houston — 9900 Westpark Drive, 354 Houston, TX 77063</option>
+                    <option value="dallas">Dallas — 9550 Forest Lane, Suite 464, Dallas, TX 75243</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1201,6 +1213,10 @@ export const AddPatientPage = () => {
                   <label className={labelCls}>Accident / Injury Date</label>
                   <input
                     type="date"
+                    max={(() => {
+                      const d = new Date();
+                      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    })()}
                     className={inputCls()}
                     value={formData.accidentDate}
                     onChange={e => set('accidentDate', e.target.value)}

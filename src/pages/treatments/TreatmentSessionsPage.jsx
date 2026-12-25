@@ -56,7 +56,17 @@ const ScheduleSessionModal = ({ onClose, onSuccess, editSession }) => {
     charge: editSession?.charge || '6140.00',
     status: editSession?.status || 'Scheduled',
     billedToCase: true,
-    sessionNotes: '',
+    sessionNotes: editSession?.sessionNotes || editSession?.notes || '',
+    allergies: editSession?.allergies || '',
+    bloodPressure: editSession?.bloodPressure || '',
+    heartRate: editSession?.heartRate || '',
+    treatmentArea: editSession?.treatmentArea || '',
+    wavelength: editSession?.wavelength || '',
+    dose: editSession?.dose || '',
+    totalTime: editSession?.totalTime || '',
+    totalEnergy: editSession?.totalEnergy || '',
+    tolerance: editSession?.tolerance || 'Yes',
+    reactions: editSession?.reactions || '',
     authNumber: '',
     reminderSent: true,
     reminderMethod: 'SMS',
@@ -175,8 +185,23 @@ const ScheduleSessionModal = ({ onClose, onSuccess, editSession }) => {
         startTime: form.startTime,
         endTime: form.endTime,
         location: form.location,
-        status: editSession ? editSession.status : 'SCHEDULED',
-        charge: parseFloat(form.charge) || 0
+        status: (form.status || 'SCHEDULED').toUpperCase().replace(/\s+/g, '_'),
+        charge: parseFloat(form.charge) || 0,
+        notes: form.sessionNotes,
+        clinicalDetails: {
+          allergies: form.allergies,
+          bloodPressure: form.bloodPressure,
+          heartRate: form.heartRate,
+          treatmentArea: form.treatmentArea,
+          wavelength: form.wavelength,
+          dose: form.dose,
+          totalTime: form.totalTime,
+          totalEnergy: form.totalEnergy,
+          tolerance: form.tolerance,
+          reactions: form.reactions,
+          duration: form.duration,
+          sessionNotes: form.sessionNotes,
+        }
       };
 
       if (editSession) {
@@ -283,6 +308,33 @@ const ScheduleSessionModal = ({ onClose, onSuccess, editSession }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               <div><label className={labelCls}>Treatment Room</label><input className={inputCls} value={form.room} onChange={e => set('room', e.target.value)} /></div>
               <div><label className={labelCls}>Clinic Address</label><input className={inputCls} value={form.location} onChange={e => set('location', e.target.value)} /></div>
+            </div>
+          </div>
+
+          {/* Clinical & Laser Parameters (Per Visit) */}
+          <div>
+            <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2.5">Clinical &amp; Laser Parameters (Per Visit)</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>Allergies</label><input className={inputCls} placeholder="e.g. NKDA" value={form.allergies} onChange={e => set('allergies', e.target.value)} /></div>
+              <div><label className={labelCls}>Blood Pressure (BP)</label><input className={inputCls} placeholder="e.g. 120/80" value={form.bloodPressure} onChange={e => set('bloodPressure', e.target.value)} /></div>
+              <div><label className={labelCls}>Heart Rate (HR)</label><input className={inputCls} placeholder="e.g. 72 bpm" value={form.heartRate} onChange={e => set('heartRate', e.target.value)} /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
+              <div><label className={labelCls}>Wavelength (nm)</label><input className={inputCls} placeholder="e.g. 800" value={form.wavelength} onChange={e => set('wavelength', e.target.value)} /></div>
+              <div><label className={labelCls}>Dose (W)</label><input className={inputCls} placeholder="e.g. 10.5" value={form.dose} onChange={e => set('dose', e.target.value)} /></div>
+              <div><label className={labelCls}>Total Time</label><input className={inputCls} placeholder="e.g. 900s" value={form.totalTime} onChange={e => set('totalTime', e.target.value)} /></div>
+              <div><label className={labelCls}>Total Energy</label><input className={inputCls} placeholder="e.g. 9450 J" value={form.totalEnergy} onChange={e => set('totalEnergy', e.target.value)} /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <div><label className={labelCls}>Treatment Area</label><input className={inputCls} placeholder="e.g. Left/Right Ankle" value={form.treatmentArea} onChange={e => set('treatmentArea', e.target.value)} /></div>
+              <div>
+                <label className={labelCls}>Procedure Tolerance</label>
+                <select className={inputCls} value={form.tolerance} onChange={e => set('tolerance', e.target.value)}>
+                  <option value="Yes">Tolerated Well (Yes)</option>
+                  <option value="No">Not Tolerated (No)</option>
+                </select>
+              </div>
+              <div><label className={labelCls}>Reactions</label><input className={inputCls} placeholder="e.g. None" value={form.reactions} onChange={e => set('reactions', e.target.value)} /></div>
             </div>
           </div>
 
@@ -612,7 +664,9 @@ export const TreatmentSessionsPage = () => {
           status: a.status || 'Completed',
           charge,
           hasClinicalNote: hasNote,
-          existingNote: matchingNote
+          existingNote: matchingNote,
+          clinicalDetails: a.clinicalDetails || {},
+          ...(a.clinicalDetails && typeof a.clinicalDetails === 'object' ? a.clinicalDetails : {})
         };
       });
       setSessions(formatted);

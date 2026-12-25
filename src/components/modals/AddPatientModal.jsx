@@ -31,10 +31,9 @@ import {
 } from 'lucide-react';
 
 const inputCls = (hasError) =>
-  `w-full px-3 py-2 text-xs rounded-xl border ${
-    hasError
-      ? 'border-rose-400 bg-rose-50/50 text-slate-900 focus:border-rose-500 ring-1 ring-rose-300'
-      : 'border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:border-teal-600'
+  `w-full px-3 py-2 text-xs rounded-xl border ${hasError
+    ? 'border-rose-400 bg-rose-50/50 text-slate-900 focus:border-rose-500 ring-1 ring-rose-300'
+    : 'border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:border-teal-600'
   } focus:ring-1 focus:ring-teal-600 outline-none transition`;
 
 const labelCls = 'block text-xs font-bold text-slate-800 mb-1';
@@ -45,7 +44,7 @@ const getProviderUIMeta = (provider) => {
   const pCat = (provider.serviceCategory || '').toLowerCase();
   const posStr = `Office (POS ${provider.defaultPlaceOfService || '11'})`;
   const providerAttending = typeof provider.renderingProvider === 'object' ? (provider.renderingProvider?.name || 'Assigned Provider') : 'Assigned Provider';
-  
+
   if (pName.includes('josmic') || pCat.includes('pain')) {
     return { icon: Stethoscope, badge: 'Physician / Pain Mgmt', badgeColor: 'bg-blue-100 text-blue-800 border-blue-200', pos: posStr, scope: 'Comprehensive physical exam, diagnostic workup, medication management & injection procedures.', providerName: providerAttending };
   } else if (pName.includes('dav') || pName.includes('anatomy') || pCat.includes('shockwave') || pCat.includes('eswt')) {
@@ -114,7 +113,7 @@ const INITIAL_FORM_DATA = {
   ethnicity: 'Non-Hispanic',
   employmentStatus: '',
   employerName: '',
-  
+
   // 2. Contact & Address & Insurance
   phone: '',
   altPhone: '',
@@ -172,7 +171,7 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
     const allProviders = [...new Set([...INITIAL_FORM_DATA.assignedProviderIds, currentProviderId])];
     return { ...INITIAL_FORM_DATA, assignedProviderIds: allProviders };
   });
-    const [availableProviders, setAvailableProviders] = useState([]);
+  const [availableProviders, setAvailableProviders] = useState([]);
 
   useEffect(() => {
     apiProviderService.getProviders().then(data => {
@@ -514,22 +513,20 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                   key={step.id}
                   type="button"
                   onClick={() => handleTabClick(step.id)}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                    isCurrent
-                      ? 'bg-white text-teal-700 shadow-sm ring-1 ring-teal-500/20'
-                      : isPast
+                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${isCurrent
+                    ? 'bg-white text-teal-700 shadow-sm ring-1 ring-teal-500/20'
+                    : isPast
                       ? 'bg-teal-50/80 text-teal-800 hover:bg-teal-100/60'
                       : 'text-slate-500 hover:text-slate-800'
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                      isCurrent
-                        ? 'bg-teal-600 text-white'
-                        : isPast
+                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${isCurrent
+                      ? 'bg-teal-600 text-white'
+                      : isPast
                         ? 'bg-teal-200 text-teal-900'
                         : 'bg-slate-200 text-slate-600'
-                    }`}
+                      }`}
                   >
                     {isPast ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : step.id}
                   </span>
@@ -876,7 +873,22 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Treatment Location</label>
+                  <select
+                    className={inputCls()}
+                    value={formData.treatmentLocation || (String(formData.location || '').toLowerCase().includes('dallas') ? 'dallas' : 'houston')}
+                    onChange={e => {
+                      const val = e.target.value;
+                      set('treatmentLocation', val);
+                      set('location', val === 'dallas' ? 'Dallas — 9550 Forest Lane, Suite 464, Dallas, TX 75243' : 'Houston — 9900 Westpark Drive, 354 Houston, TX 77063');
+                    }}
+                  >
+                    <option value="houston">Houston — 9900 Westpark Drive, 354 Houston, TX 77063</option>
+                    <option value="dallas">Dallas — 9550 Forest Lane, Suite 464, Dallas, TX 75243</option>
+                  </select>
+                </div>
                 <div>
                   <label className={labelCls}>Location Info</label>
                   <input
@@ -1094,17 +1106,15 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                     <div
                       key={prov.id}
                       onClick={() => handleToggleProvider(prov.id)}
-                      className={`p-3.5 rounded-2xl border cursor-pointer transition-all duration-150 flex items-start justify-between gap-3 ${
-                        isSelected
-                          ? 'bg-teal-50/70 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
-                          : 'bg-white border-slate-200 hover:bg-slate-100/70 opacity-75'
-                      }`}
+                      className={`p-3.5 rounded-2xl border cursor-pointer transition-all duration-150 flex items-start justify-between gap-3 ${isSelected
+                        ? 'bg-teal-50/70 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
+                        : 'bg-white border-slate-200 hover:bg-slate-100/70 opacity-75'
+                        }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <div
-                          className={`p-2 rounded-xl flex-shrink-0 ${
-                            isSelected ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600'
-                          }`}
+                          className={`p-2 rounded-xl flex-shrink-0 ${isSelected ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600'
+                            }`}
                         >
                           <ProvIcon className="w-4 h-4" />
                         </div>
@@ -1124,11 +1134,10 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                       </div>
 
                       <div
-                        className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all mt-0.5 flex-shrink-0 ${
-                          isSelected
-                            ? 'bg-teal-600 border-teal-600 text-white'
-                            : 'border-slate-300 bg-white'
-                        }`}
+                        className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all mt-0.5 flex-shrink-0 ${isSelected
+                          ? 'bg-teal-600 border-teal-600 text-white'
+                          : 'border-slate-300 bg-white'
+                          }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                       </div>
@@ -1314,11 +1323,10 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                         key={area}
                         type="button"
                         onClick={() => handleToggleInjuryArea(area)}
-                        className={`text-[10px] px-2.5 py-1 rounded-xl font-bold transition cursor-pointer border ${
-                          isSelected
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
+                        className={`text-[10px] px-2.5 py-1 rounded-xl font-bold transition cursor-pointer border ${isSelected
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
                       >
                         {isSelected ? '✓ ' : '+ '} {area}
                       </button>
@@ -1350,6 +1358,10 @@ export const AddPatientModal = ({ isOpen, onClose, onPatientAdded, patientToEdit
                   <label className={labelCls}>Accident / Injury Date</label>
                   <input
                     type="date"
+                    max={(() => {
+                      const d = new Date();
+                      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    })()}
                     className={inputCls()}
                     value={formData.accidentDate}
                     onChange={e => set('accidentDate', e.target.value)}

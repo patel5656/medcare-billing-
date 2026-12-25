@@ -97,7 +97,7 @@ export const TecarCoverPage = ({ readOnly = false, blankMode = false, packetData
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">Date of Accident:</span>
-            <div className="flex-1 border-b border-slate-400 text-slate-900">
+            <div className="flex-1 border-b border-slate-400 pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TECAR_COVER"
@@ -112,7 +112,7 @@ export const TecarCoverPage = ({ readOnly = false, blankMode = false, packetData
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 whitespace-nowrap">Initial Date:</span>
-            <div className="flex-1 border-b border-slate-400 text-slate-900">
+            <div className="flex-1 border-b border-slate-400 pb-1 text-slate-900">
               <EditableClinicalField
                 packetData={packetData}
                 docKey="TECAR_COVER"

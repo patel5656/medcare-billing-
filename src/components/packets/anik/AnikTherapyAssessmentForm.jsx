@@ -300,8 +300,12 @@ export const AnikTherapyAssessmentForm = ({
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 cursor-pointer select-none text-xs transition-colors ${readOnly ? 'cursor-default' : 'hover:text-[#722F37]'}`}
     >
-      <span className={`inline-flex items-center justify-center w-3.5 h-3.5 border ${isChecked ? 'border-[#722F37] bg-[#fce8ed] text-[#722F37]' : 'border-slate-400 bg-white'} rounded-[2px] text-[10px] font-black flex-shrink-0`}>
-        {isChecked ? '✓' : ''}
+      <span className={`inline-flex items-center justify-center w-3.5 h-3.5 border ${isChecked ? 'border-[#722F37] bg-[#fce8ed] text-[#722F37]' : 'border-slate-400 bg-white'} rounded-[2px] flex-shrink-0`}>
+        {isChecked ? (
+          <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="2 6.5 4.8 9.2 10 3" />
+          </svg>
+        ) : null}
       </span>
       <span className={`${isChecked ? 'font-bold text-slate-900' : 'text-slate-800'}`}>
         {label}

@@ -778,6 +778,7 @@ export const GeneralSettingsPage = () => {
                   <th className="p-2.5 text-center">Tax ID (EIN)</th>
                   <th className="p-2.5 text-left">Contact Info</th>
                   <th className="p-2.5 text-center">Status</th>
+                  <th className="p-2.5 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
@@ -794,11 +795,28 @@ export const GeneralSettingsPage = () => {
                           {p.status || 'ACTIVE'}
                         </span>
                       </td>
+                      <td className="p-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete provider "${p.name}"?`)) return;
+                            try {
+                              await apiProviderService.deleteProvider(p.id);
+                              setProviders(prev => prev.filter(item => item.id !== p.id));
+                            } catch (err) {
+                              alert(err?.message || 'Failed to delete provider');
+                            }
+                          }}
+                          className="px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-200 rounded-md transition cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="6" className="p-3 text-center text-slate-400 italic">No providers registered yet. Click "Add New Provider" to create one.</td>
+                    <td colSpan="7" className="p-3 text-center text-slate-400 italic">No providers registered yet. Click "Add New Provider" to create one.</td>
                   </tr>
                 )}
               </tbody>

@@ -129,6 +129,7 @@ export const AnikLaserProcedureForm = ({
   const rawAllergies = blankMode ? '' : (
     procedureData?.allergies || 
     procedureData?.knownAllergies || 
+    procedureData?.clinicalDetails?.allergies ||
     noteContent?.allergies ||
     noteContent?.knownAllergies ||
     packetData?.allergies || 
@@ -140,8 +141,8 @@ export const AnikLaserProcedureForm = ({
   const allergies = Array.isArray(rawAllergies) 
     ? rawAllergies.join(', ') 
     : String(rawAllergies || '').replace(/,\s*$/, '').trim();
-  const bp = blankMode ? '' : (procedureData?.bp || procedureData?.vitals?.bp || noteContent?.bp || packetData?.vitals?.bp || packetData?.patient?.bp || packetData?.bp || '');
-  const hr = blankMode ? '' : (procedureData?.hr || procedureData?.vitals?.hr || noteContent?.hr || packetData?.vitals?.hr || packetData?.patient?.hr || packetData?.hr || '');
+  const bp = blankMode ? '' : (procedureData?.bp || procedureData?.vitals?.bp || procedureData?.clinicalDetails?.bloodPressure || noteContent?.bp || packetData?.vitals?.bp || packetData?.patient?.bp || packetData?.bp || '');
+  const hr = blankMode ? '' : (procedureData?.hr || procedureData?.vitals?.hr || procedureData?.clinicalDetails?.heartRate || noteContent?.hr || packetData?.vitals?.hr || packetData?.patient?.hr || packetData?.hr || '');
   const sessions = blankMode ? '' : (procedureData?.sessions !== undefined && procedureData?.sessions !== null ? String(procedureData.sessions) : (packetData?.sessions !== undefined && packetData?.sessions !== null ? String(packetData.sessions) : ''));
   const allergiesText = storage.allergies || allergies;
   const bpText = storage.bp || bp;
@@ -187,10 +188,10 @@ export const AnikLaserProcedureForm = ({
   const treatmentAreas = getTreatmentAreas();
 
   // Laser Parameters
-  const wavelengthVal = blankMode ? '' : (storage.wavelength || procedureData?.wavelength || noteContent?.wavelength || packetData?.laserParameters?.wavelength || '');
-  const totalMinsVal = blankMode ? '' : (storage.totalMins || procedureData?.totalMins || procedureData?.duration || noteContent?.totalMins || noteContent?.duration || packetData?.laserParameters?.totalMins || '');
-  const doseVal = blankMode ? '' : (storage.dose || procedureData?.dose || noteContent?.dose || packetData?.laserParameters?.dose || '');
-  const totalEnergyVal = blankMode ? '' : (storage.totalEnergy || procedureData?.totalEnergy || noteContent?.totalEnergy || packetData?.laserParameters?.totalEnergy || '');
+  const wavelengthVal = blankMode ? '' : (storage.wavelength || procedureData?.wavelength || procedureData?.clinicalDetails?.wavelength || noteContent?.wavelength || packetData?.laserParameters?.wavelength || '');
+  const totalMinsVal = blankMode ? '' : (storage.totalMins || procedureData?.totalMins || procedureData?.duration || procedureData?.clinicalDetails?.totalTime || procedureData?.clinicalDetails?.duration || noteContent?.totalMins || noteContent?.duration || packetData?.laserParameters?.totalMins || '');
+  const doseVal = blankMode ? '' : (storage.dose || procedureData?.dose || procedureData?.clinicalDetails?.dose || noteContent?.dose || packetData?.laserParameters?.dose || '');
+  const totalEnergyVal = blankMode ? '' : (storage.totalEnergy || procedureData?.totalEnergy || procedureData?.clinicalDetails?.totalEnergy || noteContent?.totalEnergy || packetData?.laserParameters?.totalEnergy || '');
 
   // Findings / Observational Checks
   const findings = blankMode || !procedureDos ? {} : (procedureData?.findings || procedureData?.observationalFindings || packetData?.findings || {});
@@ -525,7 +526,7 @@ export const AnikLaserProcedureForm = ({
            <img src={fmLogo} alt="FM Health Logo" className="h-16 w-auto object-contain mb-1 mix-blend-multiply" />
            <h1 className="text-2xl font-black uppercase text-[#722F37] tracking-tight">{selectedProvider ? selectedProvider.name : 'FM HEALTH AND WELLNESS CENTER'}</h1>
            <p className="text-xs font-bold text-slate-600">
-             9900 Westpark Dr, Houston, TX 77063
+             {packetData?.clinicAddress || '9900 Westpark Dr, Houston, TX 77063'}
            </p>
            {selectedProvider?.contact?.phone && (
               <p className="text-[10px] font-bold text-slate-600">

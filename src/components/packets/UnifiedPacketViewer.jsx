@@ -1,6 +1,7 @@
 // src/components/packets/UnifiedPacketViewer.jsx
 import React, { useState, useEffect } from 'react';
 import { PACKET_MANIFESTS } from '../../constants/packetManifests';
+import { resolveClinicAddress } from '../../constants/clinicLocations';
 import { apiBillingService } from '../../services/api/apiBillingService';
 import { apiClinicalNoteService } from '../../services/api/apiClinicalNoteService';
 import { apiCaseService } from '../../services/api/apiCaseService';
@@ -18,6 +19,7 @@ import { ROLES } from '../../constants/rolePermissions';
 
 // Common Components
 import { PrintableBillingStatement } from './common/PrintableBillingStatement';
+import { BillingCoverPage } from './common/BillingCoverPage';
 import { CmsRedGridForm } from '../cms/CmsRedGridForm';
 
 // ANIK Components
@@ -56,11 +58,13 @@ import { CounselorAssessmentForm } from './counselor/CounselorAssessmentForm';
 import { TpiCoverPage } from './tpi/TpiCoverPage';
 import { TpiAssessmentForm } from './tpi/TpiAssessmentForm';
 import { TpiProcedureForm } from './tpi/TpiProcedureForm';
+import { TpiInjectionReport } from './tpi/TpiInjectionReport';
 
 // TECAR Components
 import { TecarCoverPage } from './tecar/TecarCoverPage';
 import { TecarAssessmentForm } from './tecar/TecarAssessmentForm';
 import { TecarProcedureForm } from './tecar/TecarProcedureForm';
+import { TecarDoctorReport } from './tecar/TecarDoctorReport';
 
 import { PatientFinalTreatmentReport } from './general/PatientFinalTreatmentReport';
 
@@ -117,8 +121,83 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
         (p) => p.pageNumber >= 4 && !['COVER', 'BILLING', 'CMS-1500'].includes(p.type)
       );
     }
-    return manifest.pages;
-  }, [isBlockedProviderForRole, isDoctor, providerId, manifest.pages]);
+
+    // Dynamically match CMS-1500 pages to the number of claims (1 completed visit = 1 claim = 1 CMS-1500 form)
+    const claimCount = !blankPracticeMode && Array.isArray(cmsClaims) ? cmsClaims.length : 0;
+    if (claimCount <= 0) {
+      return manifest.pages;
+    }
+
+    const result = [];
+    let insertedCms = false;
+    let insertedAnikProc = false;
+    for (const p of manifest.pages) {
+      if (p.type === 'CMS-1500') {
+        if (!insertedCms) {
+          insertedCms = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `${providerId}-cms-${i + 1}`,
+              title: `CMS-1500 Claim (Claim ${i + 1})`,
+              claimIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'AnikLaserProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `anik-proc-${i + 1}`,
+              title: `Laser Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tecar-proc-${i + 1}`,
+              title: `FM TECAR Procedure Log (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `dav-proc-${i + 1}`,
+              title: `Shockwave Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tpi-proc-${i + 1}`,
+              title: `FM Trigger Point Procedure (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else {
+        result.push(p);
+      }
+    }
+    return result.map((p, idx) => ({ ...p, pageNumber: idx + 1 }));
+  }, [isBlockedProviderForRole, isDoctor, providerId, manifest.pages, cmsClaims, blankPracticeMode]);
 
   // Load cases from DB if none provided
   useEffect(() => {
@@ -136,7 +215,14 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
   }, [selectedCase, isBlockedProviderForRole]);
 
   // Determine active effective case
-  const effectiveCase = selectedCase || internalCases.find(c => c.id === internalSelectedCaseId) || internalCases[0] || null;
+  const baseEffectiveCase = selectedCase || internalCases.find(c => c.id === internalSelectedCaseId) || internalCases[0] || null;
+  const effectiveCase = React.useMemo(() => {
+    if (!baseEffectiveCase) return null;
+    return {
+      ...baseEffectiveCase,
+      clinicAddress: resolveClinicAddress(baseEffectiveCase),
+    };
+  }, [baseEffectiveCase]);
 
   const billMap = { 
     'prov-anik': 'bill-anik-001', 
@@ -162,7 +248,43 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
         if (isDoctor) {
           setBill(null);
           setCmsClaims([]);
-        } else {
+        } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tecar-proc-${i + 1}`,
+              title: `FM TECAR Procedure Log (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `dav-proc-${i + 1}`,
+              title: `Shockwave Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tpi-proc-${i + 1}`,
+              title: `FM Trigger Point Procedure (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else {
           const res = await apiBillingService.getFourBillsByCase(caseIdentifier).catch(() => null);
           
           let providerBill = res?.allBills?.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId));
@@ -189,7 +311,43 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             };
             const claims = mapBillToCms1500Claims(providerBill, effectiveCase, providerConfig);
             setCmsClaims(claims);
-          } else {
+          } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tecar-proc-${i + 1}`,
+              title: `FM TECAR Procedure Log (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `dav-proc-${i + 1}`,
+              title: `Shockwave Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tpi-proc-${i + 1}`,
+              title: `FM Trigger Point Procedure (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else {
             setBill(null);
             setCmsClaims([]);
           }
@@ -205,10 +363,82 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             const cNotes = effectiveCase.clinicalNotes.filter(n => n.providerId === providerId || providerId === 'prov-counselor');
             if (cNotes.length > 0) {
               setLatestNote(cNotes[0].content || cNotes[0]);
-            } else {
+            } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tecar-proc-${i + 1}`,
+              title: `FM TECAR Procedure Log (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `dav-proc-${i + 1}`,
+              title: `Shockwave Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tpi-proc-${i + 1}`,
+              title: `FM Trigger Point Procedure (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else {
               setLatestNote(null);
             }
-          } else {
+          } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tecar-proc-${i + 1}`,
+              title: `FM TECAR Procedure Log (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `dav-proc-${i + 1}`,
+              title: `Shockwave Procedure Form (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
+        if (!insertedAnikProc) {
+          insertedAnikProc = true;
+          for (let i = 0; i < claimCount; i++) {
+            result.push({
+              ...p,
+              id: `tpi-proc-${i + 1}`,
+              title: `FM Trigger Point Procedure (Session ${i + 1})`,
+              pageIndex: i,
+            });
+          }
+        }
+      } else {
             setLatestNote(null);
           }
         } catch (e) {
@@ -398,13 +628,27 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
     if (key === 'AnikCoverPage') return <AnikCoverPage readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} bill={bill} serviceLines={bill ? (bill.serviceLines || bill.items) : []} cmsClaims={cmsClaims} />;
     if (key === 'AnikBillingStatement') return <AnikBillingStatement statementPage={pageDef.statementPage || 1} bill={blankPracticeMode ? null : bill} selectedCase={effectiveCase} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} />;
     if (key === 'AnikTherapyAssessmentForm') return <AnikTherapyAssessmentForm readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? bill.serviceLines : []} />;
-    if (key === 'AnikLaserProcedureForm') return <AnikLaserProcedureForm dos={blankPracticeMode ? '' : pageDef.dos} pageIndex={pageDef.pageIndex !== undefined ? pageDef.pageIndex : (pageDef.pageNumber ? pageDef.pageNumber - 8 : 0)} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? (bill.serviceLines || bill.items) : []} procedureData={effectiveCase?.procedures?.[pageDef.pageIndex !== undefined ? pageDef.pageIndex : 0]} bill={bill} />;
+    if (key === 'AnikLaserProcedureForm') {
+      const pIdx = pageDef.pageIndex !== undefined ? pageDef.pageIndex : (pageDef.pageNumber ? pageDef.pageNumber - 8 : 0);
+      const completedAnikApts = (effectiveCase?.appointments || []).filter(
+        a => a.providerId === 'prov-anik' && String(a.status || '').toUpperCase() === 'COMPLETED'
+      );
+      const procData = effectiveCase?.procedures?.[pIdx] || completedAnikApts[pIdx] || null;
+      return <AnikLaserProcedureForm dos={blankPracticeMode ? '' : (pageDef.dos || procData?.date || '')} pageIndex={pIdx} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? (bill.serviceLines || bill.items) : []} procedureData={procData} bill={bill} />;
+    }
     if (key === 'AnikNarrativeReport') return <AnikNarrativeReport reportPage={pageDef.reportPage} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} serviceLines={bill ? (bill.serviceLines || bill.items) : []} />;
     if (key === 'AnikFinalReport') return <AnikFinalReport reportPage={pageDef.reportPage} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
 
     // DAV'S Components
     if (key === 'DavCoverPage') return <DavCoverPage readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} bill={bill} serviceLines={bill ? (bill.serviceLines || bill.items) : []} cmsClaims={cmsClaims} />;
-    if (key === 'DavEswtProcedureForm') return <DavEswtProcedureForm pageIndex={pageDef.pageIndex !== undefined ? pageDef.pageIndex : (pageDef.pageNumber ? pageDef.pageNumber - 8 : 0)} formPage={pageDef.formPage || (pageDef.pageIndex !== undefined ? pageDef.pageIndex + 1 : (pageDef.pageNumber ? pageDef.pageNumber - 7 : 1))} dos={blankPracticeMode ? '' : pageDef.dos} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} procedureData={effectiveCase?.procedures?.[pageDef.pageIndex !== undefined ? pageDef.pageIndex : 0]} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
+    if (key === 'DavEswtProcedureForm') {
+      const pIdx = pageDef.pageIndex !== undefined ? pageDef.pageIndex : (pageDef.pageNumber ? pageDef.pageNumber - 8 : 0);
+      const completedDavApts = (effectiveCase?.appointments || []).filter(
+        a => a.providerId === 'prov-davs' && String(a.status || '').toUpperCase() === 'COMPLETED'
+      );
+      const procData = effectiveCase?.procedures?.[pIdx] || completedDavApts[pIdx] || null;
+      return <DavEswtProcedureForm pageIndex={pIdx} formPage={pageDef.formPage || (pageDef.pageIndex !== undefined ? pageDef.pageIndex + 1 : (pageDef.pageNumber ? pageDef.pageNumber - 7 : 1))} dos={blankPracticeMode ? '' : (pageDef.dos || procData?.date || '')} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} procedureData={procData} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
+    }
     if (key === 'DavProgressNote') return <DavProgressNote notePage={pageDef.notePage} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} serviceLines={bill ? (bill.serviceLines || bill.items) : []} />;
     if (key === 'DavFinalNarrative') return <DavFinalNarrative reportPage={pageDef.reportPage} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} />;
 
@@ -467,11 +711,20 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
     if (key === 'TpiCoverPage') return <TpiCoverPage readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} bill={bill} serviceLines={bill ? bill.serviceLines : []} />;
     if (key === 'TpiAssessmentForm') return <TpiAssessmentForm readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? bill.serviceLines : []} />;
     if (key === 'TpiProcedureForm') return <TpiProcedureForm dos={blankPracticeMode ? '' : pageDef.dos} readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
+    if (key === 'TpiInjectionReport') return <TpiInjectionReport readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} />;
 
     // TECAR Components
     if (key === 'TecarCoverPage') return <TecarCoverPage readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} bill={bill} serviceLines={bill ? bill.serviceLines : []} />;
     if (key === 'TecarAssessmentForm') return <TecarAssessmentForm readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? bill.serviceLines : []} />;
-    if (key === 'TecarProcedureForm') return <TecarProcedureForm dos={blankPracticeMode ? '' : pageDef.dos} readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
+    if (key === 'TecarProcedureForm') {
+      const pIdx = pageDef.pageIndex !== undefined ? pageDef.pageIndex : 0;
+      const completedTecarApts = (effectiveCase?.appointments || []).filter(
+        a => a.providerId === 'prov-tecar' && String(a.status || '').toUpperCase() === 'COMPLETED'
+      );
+      const procData = effectiveCase?.procedures?.[pIdx] || completedTecarApts[pIdx] || null;
+      return <TecarProcedureForm pageIndex={pIdx} dos={blankPracticeMode ? '' : (pageDef.dos || procData?.date || '')} readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} procedureData={procData} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
+    }
+    if (key === 'TecarDoctorReport') return <TecarDoctorReport readOnly={isLocked || isExportingPdf} blankMode={blankPracticeMode} packetData={effectiveCase} dos={blankPracticeMode ? '' : pageDef.dos} />;
 
     // General Component
     if (key === 'PatientFinalTreatmentReport') return <PatientFinalTreatmentReport reportPage={pageDef.reportPage} readOnly={isLocked} blankMode={blankPracticeMode} packetData={effectiveCase} serviceLines={bill ? (bill.serviceLines || bill.items) : []} bill={bill} />;
@@ -671,6 +924,49 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             data-exporting-pdf={isExportingPdf ? "true" : undefined}
             className={`w-full flex flex-col items-center ${isExportingPdf ? 'space-y-0' : 'space-y-6'} print:space-y-0 print:m-0 print:p-0 print:block`}
           >
+            {(activeTabFilter === 'ALL' || activeTabFilter === 'BILLING') && (
+              <div
+                key="billing-cover-page"
+                className={`relative group w-full flex flex-col items-center print-page-item ${isExportingPdf ? 'm-0 p-0' : ''}`}
+              >
+                {!isExportingPdf && (
+                  <div className="text-[10px] font-mono text-slate-400 font-bold mb-1 print:hidden self-center">
+                    PAGE 1 - Billing Cover Page
+                  </div>
+                )}
+                <div
+                  className={`w-full flex justify-center print-page-sheet-wrapper print:min-h-0 print:h-auto print:m-0 print:p-0 ${
+                    isExportingPdf ? 'overflow-visible m-0 p-0' : 'overflow-x-auto'
+                  }`}
+                  style={{
+                    minHeight: isExportingPdf ? '1100px' : `${1100 * zoomLevel + 20}px`,
+                    height: isExportingPdf ? 'auto' : undefined,
+                  }}
+                >
+                  <div
+                    className="print-page-sheet print:w-full print:max-w-none print:m-0 print:p-0"
+                    style={{
+                      transform: isExportingPdf ? 'none' : `scale(${zoomLevel})`,
+                      transformOrigin: 'top center',
+                      transition: isExportingPdf ? 'none' : 'transform 0.2s ease',
+                      marginBottom: isExportingPdf ? '0px' : `${(1 - zoomLevel) * -1100}px`,
+                    }}
+                  >
+                    <BillingCoverPage
+                      bill={blankPracticeMode ? null : bill}
+                      selectedCase={effectiveCase}
+                      providerId={providerId}
+                      manifest={manifest}
+                      mdConsultRows={
+                        !blankPracticeMode && providerId === 'prov-josmic' && mdConsultVisits.length > 0
+                          ? buildMdConsultationStatementRows(mdConsultVisits, bill)
+                          : []
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
             {filteredPages.map((pageDef, idx) => (
               <div 
                 key={pageDef.id} 

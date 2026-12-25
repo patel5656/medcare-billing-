@@ -106,9 +106,9 @@ export const DavEswtProcedureForm = ({
     packetData?.patient?.allergies || 
     ''
   ) : '';
-  const allergies = storage.allergies || (Array.isArray(rawAllergies) ? rawAllergies.join(', ') : rawAllergies);
-  const bp = storage.bp || (isShow ? (proc.bp || noteContent.bp || packetData.vitals?.bp || packetData.bp || '') : '');
-  const hr = storage.hr || (isShow ? (proc.hr || noteContent.hr || packetData.vitals?.hr || packetData.hr || '') : '');
+  const allergies = storage.allergies || proc.clinicalDetails?.allergies || (Array.isArray(rawAllergies) ? rawAllergies.join(', ') : rawAllergies);
+  const bp = storage.bp || (isShow ? (proc.bp || proc.clinicalDetails?.bloodPressure || noteContent.bp || packetData.vitals?.bp || packetData.bp || '') : '');
+  const hr = storage.hr || (isShow ? (proc.hr || proc.clinicalDetails?.heartRate || noteContent.hr || packetData.vitals?.hr || packetData.hr || '') : '');
   const ptHx = storage.ptHx || (isShow ? (proc.ptHx || proc.history || noteContent.ptHx || noteContent.history || packetData?.ptHx || packetData?.history || '') : '');
 
   const rawInitialInjuryAreas = packetData?.selectedInjuryAreas || packetData?.patient?.selectedInjuryAreas || [];

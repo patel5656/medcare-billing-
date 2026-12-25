@@ -278,25 +278,11 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
             docKey="ANIK_FINAL" field="dischargeImpression" value={dischargeImpressionText} readOnly={readOnly || blankMode || !packetData} autoGrow={true} minHeightClass="min-h-[5rem]"
             className="hover:bg-slate-50 focus:bg-white"
           />
-          <h2 className="font-bold border-b border-slate-200 pb-1 text-slate-900 pt-2">4. HOME EXERCISE PROGRAM &amp; FUTURE CARE</h2>
-          <EditableClinicalField 
-            packetData={packetData}
-            docKey="ANIK_FINAL" field="homeExerciseProgram" value={homeExerciseProgramText} readOnly={readOnly || blankMode || !packetData} autoGrow={true} minHeightClass="min-h-[5rem]"
-            className="hover:bg-slate-50 focus:bg-white"
-          />
         </div>
       )}
 
       {reportPage === 3 && (
-        <div className="space-y-4 text-xs leading-relaxed text-slate-800 flex flex-col justify-between h-[750px]">
-          <div>
-            <h2 className="font-bold border-b border-slate-200 pb-1 text-slate-900">5. FINAL BILLING &amp; CLINICAL SIGN-OFF</h2>
-            <EditableClinicalField 
-              packetData={packetData}
-              docKey="ANIK_FINAL" field="clinicalSignOff" value={clinicalSignOffText} readOnly={readOnly || blankMode || !packetData} autoGrow={true} minHeightClass="min-h-[5rem]"
-              className="hover:bg-slate-50 focus:bg-white"
-            />
-          </div>
+        <div className="space-y-4 text-xs leading-relaxed text-slate-800 flex flex-col justify-end h-[750px]">
           <DoctorSignatureSection
             packetData={packetData}
             docKey="ANIK_FINAL"

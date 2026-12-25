@@ -254,39 +254,49 @@ export const EditableClinicalField = ({
 
   if (inputType === 'input') {
     return (
-      <input
-        type="text"
+      <>
+        <input
+          type="text"
+          placeholder={placeholder}
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          onBlur={(e) => {
+            if (e.target.value !== (value || '')) {
+              handleSave(e.target.value);
+            }
+          }}
+          className={`bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-400 rounded px-1 outline-none text-slate-800 cursor-text transition print:hidden [[data-exporting-pdf='true']_&]:hidden ${className}`}
+        />
+        <span className={`hidden print:inline-block [[data-exporting-pdf='true']_&]:inline-block whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-black ${className}`}>
+          {val}
+        </span>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <textarea
+        ref={textareaRef}
         placeholder={placeholder}
         value={val}
-        onChange={(e) => setVal(e.target.value)}
+        onChange={(e) => {
+          setVal(e.target.value);
+          if (autoGrow) {
+            e.target.style.height = 'auto';
+            e.target.style.height = `${e.target.scrollHeight}px`;
+          }
+        }}
         onBlur={(e) => {
           if (e.target.value !== (value || '')) {
             handleSave(e.target.value);
           }
         }}
-        className={`bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-indigo-400 rounded px-1 outline-none text-slate-800 cursor-text transition print:border-none print:bg-transparent print:p-0 print:shadow-none print:text-black ${className}`}
+        className={`w-full bg-transparent hover:bg-slate-50 focus:bg-white focus:ring-1 focus:ring-indigo-400 rounded px-1 outline-none text-slate-800 font-sans cursor-text transition break-words [overflow-wrap:anywhere] ${autoGrow ? 'overflow-hidden resize-y' : 'resize-none'} mt-2 print:hidden [[data-exporting-pdf='true']_&]:hidden ${minHeightClass} ${className}`}
       />
-    );
-  }
-
-  return (
-    <textarea
-      ref={textareaRef}
-      placeholder={placeholder}
-      value={val}
-      onChange={(e) => {
-        setVal(e.target.value);
-        if (autoGrow) {
-          e.target.style.height = 'auto';
-          e.target.style.height = `${e.target.scrollHeight}px`;
-        }
-      }}
-      onBlur={(e) => {
-        if (e.target.value !== (value || '')) {
-          handleSave(e.target.value);
-        }
-      }}
-      className={`w-full bg-transparent hover:bg-slate-50 focus:bg-white focus:ring-1 focus:ring-indigo-400 rounded px-1 outline-none text-slate-800 font-sans cursor-text transition break-words [overflow-wrap:anywhere] ${autoGrow ? 'overflow-hidden resize-y' : 'resize-none'} mt-2 print:border-none print:bg-transparent print:p-0 print:shadow-none print:text-black ${minHeightClass} ${className}`}
-    />
+      <p className={`hidden print:block [[data-exporting-pdf='true']_&]:block w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-black font-sans mt-2 ${minHeightClass} ${className}`}>
+        {val}
+      </p>
+    </>
   );
 };

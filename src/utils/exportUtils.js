@@ -256,7 +256,7 @@ export const exportPacketToPDF = async (containerOrId, filename = 'clinical_pack
       const pageEl = sheetElements[i].firstElementChild || sheetElements[i];
 
       const canvas = await html2canvas(pageEl, {
-        scale: 2, // 2x sharpness (192 dpi equivalent at 96 dpi)
+        scale: 3, // 3x sharpness for crisp text and CMS-1500 lines
         useCORS: true,
         allowTaint: true,
         logging: false,
@@ -281,14 +281,82 @@ export const exportPacketToPDF = async (containerOrId, filename = 'clinical_pack
 
             const inputs = clonedDoc.querySelectorAll('input');
             inputs.forEach((input) => {
-              if (input.value) {
-                input.setAttribute('value', input.value);
+              const type = (input.getAttribute('type') || 'text').toLowerCase();
+              if (type === 'file' || type === 'hidden') return;
+              if (input.classList.contains('print:hidden')) return;
+
+              if (type === 'checkbox' || type === 'radio') {
+                const box = clonedDoc.createElement('span');
+                box.style.display = 'inline-flex';
+                box.style.alignItems = 'center';
+                box.style.justifyContent = 'center';
+                box.style.width = '11px';
+                box.style.height = '11px';
+                box.style.minWidth = '11px';
+                box.style.border = '1.2px solid #334155';
+                box.style.borderRadius = type === 'radio' ? '9999px' : '2px';
+                box.style.backgroundColor = input.checked ? '#0f172a' : '#ffffff';
+                box.style.color = '#ffffff';
+                box.style.fontSize = '9px';
+                box.style.lineHeight = '1';
+                box.style.fontWeight = 'bold';
+                box.style.verticalAlign = 'middle';
+                box.style.marginRight = '4px';
+                box.style.flexShrink = '0';
+                box.textContent = input.checked ? (type === 'radio' ? '●' : '✓') : '';
+                if (input.parentNode) {
+                  input.parentNode.replaceChild(box, input);
+                }
+                return;
+              }
+
+              const span = clonedDoc.createElement('span');
+              span.className = input.className;
+              span.style.cssText = input.style.cssText;
+              span.style.display = 'inline-block';
+              span.style.whiteSpace = 'pre-wrap';
+              span.style.wordBreak = 'break-word';
+              span.style.height = 'auto';
+              span.style.overflow = 'visible';
+              span.style.paddingBottom = '3px';
+              span.style.lineHeight = '1.35';
+              span.textContent = input.value || '';
+              if (input.parentNode) {
+                input.parentNode.replaceChild(span, input);
               }
             });
+
+            const selects = clonedDoc.querySelectorAll('select');
+            selects.forEach((select) => {
+              if (select.classList.contains('print:hidden')) return;
+              const span = clonedDoc.createElement('span');
+              span.className = select.className;
+              span.style.cssText = select.style.cssText;
+              span.style.display = 'inline-block';
+              span.style.whiteSpace = 'pre-wrap';
+              span.style.wordBreak = 'break-word';
+              span.style.height = 'auto';
+              span.style.overflow = 'visible';
+              const selectedOpt = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+              span.textContent = selectedOpt ? selectedOpt.text : (select.value || '');
+              if (select.parentNode) {
+                select.parentNode.replaceChild(span, select);
+              }
+            });
+
             const textareas = clonedDoc.querySelectorAll('textarea');
             textareas.forEach((ta) => {
-              if (ta.value) {
-                ta.textContent = ta.value;
+              if (ta.classList.contains('print:hidden')) return;
+              const div = clonedDoc.createElement('div');
+              div.className = ta.className;
+              div.style.cssText = ta.style.cssText;
+              div.style.whiteSpace = 'pre-wrap';
+              div.style.wordBreak = 'break-word';
+              div.style.height = 'auto';
+              div.style.overflow = 'visible';
+              div.textContent = ta.value || '';
+              if (ta.parentNode) {
+                ta.parentNode.replaceChild(div, ta);
               }
             });
           } catch (e) {
@@ -297,14 +365,24 @@ export const exportPacketToPDF = async (containerOrId, filename = 'clinical_pack
         }
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.98);
+      const imgData = canvas.toDataURL('image/png');
 
       if (i > 0) {
         pdf.addPage('letter', 'portrait');
       }
 
-      // 8.5 x 11 in full bleed
-      pdf.addImage(imgData, 'JPEG', 0, 0, 8.5, 11, undefined, 'FAST');
+      // Always render 1 sheet = 1 PDF page (preserve aspect ratio, zero extra blank pages)
+      const pageWidth = 8.5;
+      const pageHeight = 11;
+      const imgHeight = (canvas.height * pageWidth) / canvas.width;
+
+      if (imgHeight <= pageHeight) {
+        pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, imgHeight, undefined, 'FAST');
+      } else {
+        const drawWidth = (canvas.width * pageHeight) / canvas.height;
+        const offsetX = Math.max(0, (pageWidth - drawWidth) / 2);
+        pdf.addImage(imgData, 'PNG', offsetX, 0, drawWidth, pageHeight, undefined, 'FAST');
+      }
     }
 
     const safeFilename = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;

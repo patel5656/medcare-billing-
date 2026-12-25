@@ -11,9 +11,8 @@ export const PACKET_MANIFESTS = {
   'prov-anik': {
     providerId: 'prov-anik',
     providerName: 'FM Laser Therapy',
-    totalPages: 16,
+    totalPages: 15,
     pages: [
-      { pageNumber: 1, id: 'anik-cover', type: 'COVER', title: 'Patient & Case Cover Page', componentKey: 'AnikCoverPage' },
       { pageNumber: 2, id: 'anik-bill-1', type: 'BILLING', title: 'Billing Statement (Page 1 - Summary)', componentKey: 'AnikBillingStatement', statementPage: 1 },
       { pageNumber: 3, id: 'anik-bill-2', type: 'BILLING', title: 'Billing Statement (Page 2 - Service Line Ledger)', componentKey: 'AnikBillingStatement', statementPage: 2 },
       { pageNumber: 4, id: 'anik-cms-1', type: 'CMS-1500', title: 'CMS-1500 Claim (Claim 1)', componentKey: 'CmsRedGridForm', claimIndex: 0 },
@@ -89,26 +88,28 @@ export const PACKET_MANIFESTS = {
   'prov-tpi': {
     providerId: 'prov-tpi',
     providerName: 'FM Trigger Point Injection Clinic',
-    totalPages: 5,
+    totalPages: 6,
     pages: [
       { pageNumber: 1, id: 'tpi-cover', type: 'COVER', title: 'Patient & Case Cover Page', componentKey: 'TpiCoverPage' },
       { pageNumber: 2, id: 'tpi-bill-1', type: 'BILLING', title: 'Provider Billing Statement', componentKey: 'PrintableBillingStatement', pageIndex: 0 },
       { pageNumber: 3, id: 'tpi-cms-1', type: 'CMS-1500', title: 'CMS-1500 Claim', componentKey: 'CmsRedGridForm', claimIndex: 0 },
       { pageNumber: 4, id: 'tpi-assess', type: 'ASSESSMENT', title: 'FM Trigger Point Assessment', componentKey: 'TpiAssessmentForm' },
-      { pageNumber: 5, id: 'tpi-proc-1', type: 'PROCEDURE', title: 'FM Trigger Point Procedure', componentKey: 'TpiProcedureForm' }
+      { pageNumber: 5, id: 'tpi-proc-1', type: 'PROCEDURE', title: 'FM Trigger Point Procedure', componentKey: 'TpiProcedureForm' },
+      { pageNumber: 6, id: 'tpi-report', type: 'NARRATIVE', title: 'Trigger Point Injection Report', componentKey: 'TpiInjectionReport' }
     ]
   },
 
   'prov-tecar': {
     providerId: 'prov-tecar',
     providerName: 'FM TECAR Therapy Clinic',
-    totalPages: 5,
+    totalPages: 6,
     pages: [
       { pageNumber: 1, id: 'tecar-cover', type: 'COVER', title: 'Patient & Case Cover Page', componentKey: 'TecarCoverPage' },
       { pageNumber: 2, id: 'tecar-bill-1', type: 'BILLING', title: 'Provider Billing Statement', componentKey: 'PrintableBillingStatement', pageIndex: 0 },
       { pageNumber: 3, id: 'tecar-cms-1', type: 'CMS-1500', title: 'CMS-1500 Claim', componentKey: 'CmsRedGridForm', claimIndex: 0 },
       { pageNumber: 4, id: 'tecar-assess', type: 'ASSESSMENT', title: 'FM TECAR Therapy Assessment', componentKey: 'TecarAssessmentForm' },
-      { pageNumber: 5, id: 'tecar-proc-1', type: 'PROCEDURE', title: 'FM TECAR Procedure Log', componentKey: 'TecarProcedureForm' }
+      { pageNumber: 5, id: 'tecar-proc-1', type: 'PROCEDURE', title: 'FM TECAR Procedure Log', componentKey: 'TecarProcedureForm' },
+      { pageNumber: 6, id: 'tecar-report', type: 'NARRATIVE', title: 'TECAR Therapy Doctor\'s Report', componentKey: 'TecarDoctorReport' }
     ]
   },
 

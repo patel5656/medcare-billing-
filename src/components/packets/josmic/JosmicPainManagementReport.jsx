@@ -78,8 +78,12 @@ const CB = ({
         isInteractive ? 'cursor-pointer hover:opacity-80' : ''
       }`}
     >
-      <span className="w-3.5 h-3.5 border border-slate-600 inline-flex items-center justify-center text-[10px] font-bold bg-white flex-shrink-0 leading-none">
-        {!blankMode && localChecked ? '✓' : ''}
+      <span className="w-3.5 h-3.5 border border-slate-600 inline-flex items-center justify-center bg-white flex-shrink-0">
+        {!blankMode && localChecked ? (
+          <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 block text-slate-900" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="2 6.5 4.8 9.2 10 3" />
+          </svg>
+        ) : null}
       </span>
       <span>{label}</span>
     </span>
@@ -191,7 +195,7 @@ const PageHeader = ({ page, blankMode, packetData }) => {
         <div>
           <h1 className="text-lg font-black text-[#722F37] uppercase tracking-tight" style={{ fontFamily: 'serif' }}>FM HEALTH AND WELLNESS CENTER</h1>
           <p className="text-[10px] font-bold text-slate-600">MD CONSULTATION &amp; EVALUATION REPORT</p>
-          <p className="text-[9px] text-slate-500">9900 WESTPARK DR, HOUSTON, TX 77063 &nbsp;|&nbsp; OFFICE: 346-338-7020</p>
+          <p className="text-[9px] text-slate-500">{(packetData?.clinicAddress || '9900 WESTPARK DR, HOUSTON, TX 77063').toUpperCase()} &nbsp;|&nbsp; OFFICE: 346-338-7020</p>
         </div>
       </div>
       <div className="text-right font-mono text-[10px] text-slate-600 border border-slate-300 p-2 bg-slate-50">
@@ -203,11 +207,9 @@ const PageHeader = ({ page, blankMode, packetData }) => {
 };
 
 const PatientInfoBar = ({ blankMode, packetData }) => {
-  const doctor = packetData?.referringProviderName ? `${packetData.referringProviderName}, MD / Pain Management` : '';
   return (
-    <div className="bg-slate-100 border border-slate-300 p-2.5 mb-4 grid grid-cols-2 gap-2 text-[11px] font-mono">
+    <div className="bg-slate-100 border border-slate-300 p-2.5 mb-4 text-[11px] font-mono">
       <div>PATIENT: <strong>{blankMode || !packetData ? '' : (packetData.patientName || '')}</strong></div>
-      <div>CONSULTING PHYSICIAN: <strong>{blankMode || !packetData ? '' : doctor}</strong></div>
     </div>
   );
 };
@@ -543,7 +545,7 @@ const Page2 = ({ blankMode, packetData, readOnly = false, isExporting = false })
       <div className="mb-2 text-[11px]">
         <div className="flex items-center gap-2 mb-2">
           <span className="font-bold">Medications (current):</span>
-          <EditableClinicalField packetData={packetData} docKey="JOSMIC_PAIN_REPORT" field="medications" value={storage.medications || packetData?.medications || packetData?.currentMedications || ''} readOnly={blankMode} inputType="input" className="flex-1 border-b border-dashed border-slate-400" />
+          <EditableClinicalField packetData={packetData} docKey="JOSMIC_PAIN_REPORT" field="medications" value={storage.medications || packetData?.medications || packetData?.currentMedications || packetData?.patient?.currentMedications || ''} readOnly={blankMode} inputType="input" className="flex-1 border-b border-dashed border-slate-400" />
         </div>
         <div className="flex items-center gap-2">
           <span className="font-bold">Allergies:</span>
@@ -965,7 +967,7 @@ const Page4 = ({ blankMode, packetData, readOnly = false }) => {
         </div>
       </div>
       <div className="mt-4">
-        <p className="text-[10px] text-slate-500">FM Health and Wellness Center - 9900 Westpark Dr, Houston, TX 77063 | Office: 346-338-7020</p>
+        <p className="text-[10px] text-slate-500">FM Health and Wellness Center - {packetData?.clinicAddress || '9900 Westpark Dr, Houston, TX 77063'} | Office: 346-338-7020</p>
       </div>
     </div>
   </div>

@@ -1,5 +1,6 @@
 // src/components/packets/common/PrintableBillingStatement.jsx
 import React from 'react';
+import fmLogo from '../../../assets/fm-logo.jpeg';
 import { formatCurrency } from '../../../utils/billingCalculations';
 import { useSettings } from '../../../utils/settingsCache';
 import { INITIAL_PROVIDER_CONFIGS } from '../../../constants/providerConfigs';
@@ -124,10 +125,15 @@ export const PrintableBillingStatement = ({ bill = null, pageIndex = 0, selected
       <div className="space-y-6 flex-1 flex flex-col">
         {/* Statement Top Header */}
         <div className="flex justify-between items-start border-b-2 border-[#722F37] pb-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">{providerName}</h1>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1">{providerAddress}</p>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">TEL: {providerPhone || '346-338-7020'}</p>
+          <div className="flex items-start gap-3">
+            <img src={fmLogo} alt="FM Health and Wellness Center" className="h-12 w-12 object-contain rounded-lg border border-slate-200 bg-white p-0.5" />
+            <div>
+              <p className="text-xs font-extrabold text-[#722F37] uppercase tracking-wider">FM Health and Wellness Center</p>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">{providerName}</h1>
+              <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">{providerAddress}</p>
+              <p className="text-xs text-slate-600 font-medium mt-0.5">TEL: {providerPhone || '346-338-7020'}</p>
+              <p className="text-[10px] text-slate-500 font-semibold mt-1">Laser Therapy • Shockwave Therapy • MD Consultation</p>
+            </div>
           </div>
           <div className="text-right font-mono">
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-tight">Billing Statement</h2>
@@ -152,7 +158,7 @@ export const PrintableBillingStatement = ({ bill = null, pageIndex = 0, selected
           </div>
           <div>
             <span className="text-xs font-bold text-slate-500 block uppercase tracking-wider mb-0.5">Patient Address:</span>
-            <span className="text-slate-800 text-xs sm:text-sm font-medium truncate block">{patientAddress}</span>
+            <span className="text-slate-800 text-xs sm:text-sm font-medium break-words whitespace-normal leading-snug block">{patientAddress}</span>
           </div>
           <div>
             <span className="text-xs font-bold text-slate-500 block uppercase tracking-wider mb-0.5">Patient ID / Case:</span>

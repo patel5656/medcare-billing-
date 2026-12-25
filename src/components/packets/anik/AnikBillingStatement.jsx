@@ -1,5 +1,6 @@
 // src/components/packets/anik/AnikBillingStatement.jsx
 import React, { useState, useEffect } from 'react';
+import fmLogo from '../../../assets/fm-logo.jpeg';
 import { formatCurrency } from '../../../utils/billingCalculations';
 import { apiCaseService } from '../../../services/api/apiCaseService';
 
@@ -235,6 +236,24 @@ export const AnikBillingStatement = ({
         style={{ width: '850px', minHeight: '1100px' }}
       >
         <div className="space-y-8 flex-1 flex flex-col">
+          {/* Company Header */}
+          <div className="flex items-center justify-between border-b-2 border-[#722F37] pb-4">
+            <div className="flex items-center gap-3.5">
+              <img src={fmLogo} alt="FM Health and Wellness Center" className="h-14 w-14 object-contain rounded-lg border border-slate-200 bg-white p-0.5" />
+              <div>
+                <h3 className="text-lg font-black text-slate-900 uppercase tracking-wide">
+                  FM HEALTH AND WELLNESS CENTER
+                </h3>
+                <p className="text-xs text-slate-600 font-medium mt-0.5">{providerAddress}</p>
+                <p className="text-xs text-slate-600 font-medium">TEL: {providerPhone || '346-338-7020'}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#722F37]">Services</p>
+              <p className="text-xs font-semibold text-slate-700 mt-0.5">Laser Therapy • Shockwave Therapy • MD Consultation</p>
+            </div>
+          </div>
+
           {/* Header matching user image */}
           <div className="text-center pt-4">
             <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-wider uppercase">
