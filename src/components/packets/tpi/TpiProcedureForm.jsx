@@ -1,4 +1,5 @@
 // src/components/packets/tpi/TpiProcedureForm.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -44,61 +45,12 @@ export const TpiProcedureForm = ({ dos = '', readOnly = false, blankMode = false
 
   // 1-Click AI Auto-Draft for TPI Procedure
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-    
-    try {
-      const inputData = {
-        patientName: patientNameVal,
-        dos: activeDos || new Date().toLocaleDateString(),
-        accidentDate: packetData.accidentDate || '',
-        accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-        complaints: packetData.chiefComplaint || packetData.painDescription || 'Myofascial pain and localized muscle spasms',
-        painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical, thoracic, lumbar regions',
-        diagnosisCodes: packetData.diagnosisCodes || ['M79.1', 'S13.4', 'S33.5']
-      };
-
-      const res = await apiClinicalNoteService.generateAiDraft('TPI_PROCEDURE', inputData);
-      
-      let parsed = {};
-      try {
-        const text = res.draftText || '';
-        const match = text.match(/\{[\s\S]*\}/);
-        if (match) parsed = JSON.parse(match[0]);
-        else parsed = { procedureDescription: text };
-      } catch (e) {
-        parsed = { procedureDescription: res.draftText };
-      }
-
-      const defaultMuscles = [
-        { muscle: 'Trapezius', side: 'Bilateral', volume: '2.0 mL' },
-        { muscle: 'Levator Scapulae', side: 'Left / Right', volume: '1.0 mL' },
-        { muscle: 'Quadratus Lumborum', side: 'Bilateral', volume: '1.0 mL' }
-      ];
-
-      const newTpiProcDoc = {
-        ...(packetData.clinicalDocStorage?.[docKey] || {}),
-        preOpDiagnosis: parsed.preOpDiagnosis || preOpDiagText || 'Myofascial pain syndrome (M79.1), Cervical sprain/strain (S13.4), Lumbar muscle spasm (S33.5)',
-        medicationInjected: parsed.medicationInjected || '1% Lidocaine (preservative-free), 4 mL total',
-        totalVolume: parsed.totalVolume || '4 mL total volume, 25-gauge 1.5-inch needle',
-        musclesList: Array.isArray(parsed.musclesInjected) && parsed.musclesInjected.length > 0 ? parsed.musclesInjected : defaultMuscles,
-        procedureDescription: parsed.procedureDescription || procedureDescText
-      };
-
-      const currentStorage = packetData.clinicalDocStorage || {};
-      const updatedStorage = {
-        ...currentStorage,
-        [docKey]: newTpiProcDoc
-      };
-
-      await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-      packetData.clinicalDocStorage = updatedStorage;
-
-      if (addToast) addToast("AI TPI operative procedure report generated successfully!", "success");
-      setLocalVersion(v => v + 1);
-    } catch (err) {
-      console.error('Failed to generate AI TPI procedure draft:', err);
-      if (addToast) addToast(err.message || "Failed to generate AI draft", "error");
-    }
+    const saved = await runDraft({
+      packetData, type: 'TPI_PROCEDURE', docKey,
+      extra: { dos: activeDos || '' },
+      map: ({ musclesInjected, ...d }) => ({ ...d, musclesList: musclesInjected })
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   const handleMuscleCellChange = async (index, field, value) => {

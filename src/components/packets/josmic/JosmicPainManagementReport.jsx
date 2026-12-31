@@ -1,3 +1,4 @@
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -981,155 +982,59 @@ export const JosmicPainManagementReport = ({ reportPage = 1, blankMode = false, 
   const storage = packetData?.clinicalDocStorage?.['JOSMIC_PAIN_REPORT'] || {};
 
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-
-    try {
-      const inputData = {
-        patientName: packetData.patientName || (packetData.patient ? `${packetData.patient.firstName || ''} ${packetData.patient.lastName || ''}`.trim() : ''),
-        accidentDate: packetData.accidentDate || '',
-        accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-        complaints: packetData.chiefComplaint || packetData.painDescription || 'Severe cervical, lumbar, and shoulder pain',
-        painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Neck, Lower Back, Shoulder',
-        diagnosisCodes: packetData.diagnosisCodes || ['S13.4', 'S33.5', 'M79.1', 'M54.1']
-      };
-
-      const res = await apiClinicalNoteService.generateAiDraft('PAIN_MANAGEMENT', inputData);
-      
-      let parsed = {};
-      try {
-        const text = res.draftText || '';
-        const match = text.match(/\{[\s\S]*\}/);
-        if (match) parsed = JSON.parse(match[0]);
-        else parsed = { chiefComplaint: text };
-      } catch (e) {
-        parsed = { chiefComplaint: res.draftText };
-      }
-
-      const cb = { ...(storage.checkboxOverrides || {}) };
-
-      // Pain Description
-      if (Array.isArray(parsed.painDescription)) {
-        ['Sharp', 'Dull', 'Throbbing', 'Burning', 'Radiating', 'Tingling', 'Stabbing', 'Numbness'].forEach(d => {
-          if (parsed.painDescription.some(p => p.toLowerCase().includes(d.toLowerCase()))) {
-            cb[`pd_${d}`] = true;
+    const saved = await runDraft({
+      packetData, type: 'PAIN_MANAGEMENT', docKey: 'JOSMIC_PAIN_REPORT',
+      map: (d) => {
+        // Tick only the boxes the records actually mention
+        const cb = {};
+        const tick = (prefix, options, values) => {
+          const found = [].concat(values || []).map(v => String(v).toLowerCase());
+          options.forEach(o => {
+            if (found.some(v => v.includes(o.toLowerCase()))) cb[`${prefix}_${o}`] = true;
+          });
+        };
+        tick('pd', ['Sharp', 'Dull', 'Throbbing', 'Burning', 'Radiating', 'Tingling', 'Stabbing', 'Numbness'], d.painDescription);
+        tick('pl', ['Neck', 'Chest', 'Head', 'U.Back', 'M.Back', 'L.Back', 'R.Shoulder', 'L.Shoulder', 'R.Knee', 'L.Knee', 'R.Ankle', 'L.Ankle', 'R.Wrist', 'L.Wrist', 'Joint pain', 'Muscle pain', 'Headache'], d.painLocations);
+        tick('agg', ['Movement', 'Sitting/Standing', 'Walking', 'Bending', 'Lifting'], d.aggravatingFactors);
+        tick('rel', ['Rest', 'Ice/Heat', 'Physical therapy'], d.relievingFactors);
+        tick('func', ['Difficulty sleeping', 'Reduced daily activities'], d.functionalLimitations);
+        tick('ros_neuro', ['Tingling', 'Numbness', 'Headaches'], d.rosNeurologic);
+        tick('ros_msk', ['Joint stiffness', 'Muscle spasms', 'Limited range of motion'], d.rosMusculoskeletal);
+        tick('dx', ['S13.4', 'S33.5', 'M79.1', 'M54.1', 'G44.3'], d.diagnoses);
+        tick('diag', ['MRI', 'X-ray'], d.diagnosticsOrdered);
+        tick('med', ['NSAIDs', 'Muscle relaxants'], d.medicationClasses);
+        tick('interv', ['Physical therapy', 'Trigger point injections', 'Laser therapy', 'Pain management follow-up'], d.interventions);
+        tick('restr', ['No lifting >10 lbs', 'Limited bending/twisting', 'Gradual return to normal activity'], d.restrictions);
+        tick('pe_rom', ['Limited - Painful'], d.rom);
+        tick('neuro_motor', ['Normal'], d.neuroMotor === 'Normal' ? 'Normal' : '');
+        tick('neuro_sensory', ['Intact'], d.neuroSensory === 'Intact' ? 'Intact' : '');
+        tick('neuro_reflex', ['Normal'], d.neuroReflexes === 'Normal' ? 'Normal' : '');
+        tick('fu', ['2 weeks'], d.followUp);
+        [['pe_tender', d.palpationTenderness], ['pe_spasm', d.palpationMuscleSpasm]].forEach(([prefix, v]) => {
+          if (v === 'Yes' || v === 'No') {
+            cb[`${prefix}_Yes`] = v === 'Yes';
+            cb[`${prefix}_No`] = v === 'No';
           }
         });
+
+        const current = packetData.clinicalDocStorage?.JOSMIC_PAIN_REPORT?.checkboxOverrides || {};
+        const num = (n) => (n === null || n === undefined ? '' : String(n));
+        return {
+          chiefComplaint: d.chiefComplaint,
+          painCurrent: num(d.painCurrent),
+          painWorst: num(d.painWorst),
+          painBest: num(d.painBest),
+          surgicalHistory: d.surgicalHistory,
+          medications: d.medications,
+          allergies: d.allergies,
+          medicationsOther: d.medicationsOther,
+          specialistReferral: d.specialistReferral,
+          conclusion: d.conclusion,
+          checkboxOverrides: Object.keys(cb).length ? { ...current, ...cb } : undefined
+        };
       }
-
-      // Pain Locations
-      const injuryText = (Array.isArray(inputData.painLocations) ? inputData.painLocations.join(' ') : String(inputData.painLocations)).toLowerCase();
-      ['Neck', 'Chest', 'Head', 'U.Back', 'M.Back', 'L.Back', 'R.Shoulder', 'L.Shoulder', 'R.Knee', 'L.Knee', 'R.Ankle', 'L.Ankle', 'R.Wrist', 'L.Wrist', 'Joint pain', 'Muscle pain', 'Headache', 'R.arm', 'L.arm', 'R.leg', 'L.leg', 'R.elbow', 'L.elbow'].forEach(loc => {
-        const lLow = loc.toLowerCase();
-        if (injuryText.includes(lLow) || (loc === 'L.Back' && (injuryText.includes('lumbar') || injuryText.includes('back'))) || (loc === 'Neck' && injuryText.includes('cervical')) || (loc === 'R.Shoulder' && injuryText.includes('shoulder'))) {
-          cb[`pl_${loc}`] = true;
-        }
-      });
-      cb['pl_Neck'] = true;
-      cb['pl_L.Back'] = true;
-
-      // Aggravating Factors
-      ['Movement', 'Sitting/Standing', 'Walking', 'Bending', 'Lifting'].forEach(f => {
-        cb[`agg_${f}`] = true;
-      });
-
-      // Relieving Factors
-      ['Rest', 'Ice/Heat', 'Physical therapy'].forEach(f => {
-        cb[`rel_${f}`] = true;
-      });
-
-      // Functional Limitations
-      ['Difficulty sleeping', 'Reduced daily activities'].forEach(f => {
-        cb[`func_${f}`] = true;
-      });
-
-      // PMH & Surg
-      cb['pmh_None'] = true;
-      cb['surg_None'] = true;
-
-      // ROS Neurologic
-      ['Tingling', 'Numbness', 'Headaches'].forEach(f => {
-        cb[`ros_neuro_${f}`] = true;
-      });
-
-      // ROS Musculoskeletal
-      ['Joint stiffness', 'Muscle spasms', 'Limited range of motion'].forEach(f => {
-        cb[`ros_msk_${f}`] = true;
-      });
-
-      // ROS Psychiatric
-      cb['ros_psych_Sleep disturbance'] = true;
-
-      // Physical Exam
-      cb['pe_insp_Postural abnormalities'] = true;
-      cb['pe_tender_Yes'] = true;
-      cb['pe_tender_No'] = false;
-      cb['pe_spasm_Yes'] = true;
-      cb['pe_spasm_No'] = false;
-      cb['pe_rom_Limited - Painful'] = true;
-      cb['neuro_motor_Normal'] = true;
-      cb['neuro_sensory_Intact'] = true;
-      cb['neuro_reflex_Normal'] = true;
-
-      // Diagnoses
-      ['S13.4', 'S33.5', 'M79.1', 'M54.1', 'G44.3'].forEach(d => {
-        cb[`dx_${d}`] = true;
-      });
-
-      // Diagnostics Ordered
-      cb['diag_MRI'] = true;
-      cb['diag_X-ray'] = true;
-
-      // Medications
-      cb['med_NSAIDs'] = true;
-      cb['med_Muscle relaxants'] = true;
-
-      // Interventions
-      cb['interv_Physical therapy'] = true;
-      cb['interv_Trigger point injections'] = true;
-      cb['interv_Laser therapy'] = true;
-      cb['interv_Pain management follow-up'] = true;
-
-      // Restrictions
-      cb['restr_No lifting >10 lbs'] = true;
-      cb['restr_Limited bending/twisting'] = true;
-      cb['restr_Gradual return to normal activity'] = true;
-
-      // Follow up
-      cb['fu_2 weeks'] = true;
-
-      const newPainDoc = {
-        ...(packetData.clinicalDocStorage?.JOSMIC_PAIN_REPORT || {}),
-        currentDate: (storage.currentDate && storage.currentDate.trim()) || (packetData?.initialDate && packetData.initialDate.trim()) || getTodayStr(),
-        dateOfInjury: (storage.dateOfInjury && storage.dateOfInjury.trim()) || (packetData?.accidentDate && packetData.accidentDate.trim()) || '',
-        chiefComplaint: parsed.chiefComplaint || `Patient presents for comprehensive pain management evaluation following an accident on ${packetData.accidentDate || 'recent date'}.`,
-        painCurrent: String(parsed.painCurrent || '7'),
-        painWorst: String(parsed.painWorst || '9'),
-        painBest: String(parsed.painBest || '4'),
-        surgicalHistory: 'None reported',
-        medications: 'Ibuprofen 600mg PRN',
-        allergies: 'NKDA (No Known Drug Allergies)',
-        otherDiagnosis: (packetData.diagnosisCodes && Array.isArray(packetData.diagnosisCodes)) ? packetData.diagnosisCodes.join(', ') : 'Cervicalgia, Lumbar sprain',
-        medicationsOther: 'Flexeril 10mg QHS PRN muscle spasm',
-        specialistReferral: 'Physical Therapy / Chiropractic Care',
-        conclusion: parsed.conclusion || storage.conclusion || 'Patient demonstrates positive response to multimodal conservative care. Continuation of prescribed physical therapy and therapeutic modalities recommended for complete functional restoration.',
-        checkboxOverrides: cb
-      };
-
-      const currentStorage = packetData.clinicalDocStorage || {};
-      const updatedStorage = {
-        ...currentStorage,
-        JOSMIC_PAIN_REPORT: newPainDoc
-      };
-
-      await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-      packetData.clinicalDocStorage = updatedStorage;
-
-      if (addToast) addToast("AI Pain Management evaluation synthesized across all 4 pages!", "success");
-      setLocalVersion(v => v + 1);
-    } catch (err) {
-      console.error('Failed to generate AI pain management draft:', err);
-      if (addToast) addToast(err.message || "Failed to generate AI draft", "error");
-    }
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   const pageComponents = { 1: Page1, 2: Page2, 3: Page3, 4: Page4 };

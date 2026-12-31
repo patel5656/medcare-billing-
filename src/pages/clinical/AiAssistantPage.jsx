@@ -1,4 +1,5 @@
 // src/pages/clinical/AiAssistantPage.jsx
+import { buildDraftInput } from '../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import { apiClinicalNoteService } from '../../services/api/apiClinicalNoteService';
 import { apiPatientService } from '../../services/api/apiPatientService';
@@ -161,7 +162,7 @@ export const AiAssistantPage = () => {
     const found = casesList.find(c => c.id === caseId || c.caseId === caseId);
     if (found) {
       setPatientName(found.patientName || 'Accident Patient');
-      const desc = found.chiefComplaint || found.notes || `Neck and lower back pain following vehicle collision on ${found.accidentDate || 'recent accident'}`;
+      const desc = found.chiefComplaint || found.notes || '';
       setComplaints(desc);
       addToast(`Loaded accident records for ${found.patientName}!`, 'info');
     }
@@ -171,16 +172,16 @@ export const AiAssistantPage = () => {
     setIsGenerating(true);
     setDraftStatus('draft');
     try {
-      const res = await apiClinicalNoteService.generateAiDraft(promptType, {
-        patientName,
-        complaints,
-        painLocations: ['Neck', 'Lower Back', 'Left Ankle']
-      });
+      const found = casesList.find(c => c.id === selectedCaseId || c.caseId === selectedCaseId);
+      const input = found
+        ? buildDraftInput(found, { extra: { patientName, complaints } })
+        : { patientName, complaints };
+      const res = await apiClinicalNoteService.generateAiDraft(promptType, input);
       setGeneratedDraft(res);
-      addToast('Live AI clinical draft generated with Google Gemini!', 'success');
+      addToast(res.warning || 'AI clinical draft generated. Review before use.', res.warning ? 'warning' : 'success');
     } catch (err) {
       console.error(err);
-      addToast('Failed to generate AI draft', 'error');
+      addToast(err.message || 'Failed to generate AI draft', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -208,9 +209,9 @@ export const AiAssistantPage = () => {
     try {
       // Save draft to live database so it appears in the doctor's queue!
       const createdRecord = await apiClinicalNoteService.createNote({
-        patientId: selectedPatientId || 'pat-001',
+        patientId: selectedPatientId,
         patientName: newDraftItem.patient,
-        caseId: selectedCaseId || 'case-001',
+        caseId: selectedCaseId,
         providerId: newDraftItem.providerId,
         providerName: newDraftItem.assignedProviderName,
         type: 'AI_ASSISTED_SOAP',

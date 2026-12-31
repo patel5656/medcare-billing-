@@ -92,7 +92,7 @@ export const ScheduleAppointmentPage = () => {
   const initialAddress = initialProvConfig ? `${initialProvConfig.address.street}, ${initialProvConfig.address.suite}, ${initialProvConfig.address.city} ${initialProvConfig.address.state} ${initialProvConfig.address.zipCode}` : '';
 
   const [formData, setFormData] = useState(() => {
-    const defaultProviderId = currentUser?.providerId || currentUser?.id || `doc-${currentUser?.name || 'unknown'}`;
+    const defaultProviderId = currentUser?.providerId || 'prov-fm';
     return {
       patientId: '',
       patientName: '',

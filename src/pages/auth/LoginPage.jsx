@@ -266,7 +266,7 @@ export const LoginPage = () => {
 
               {/* 6 Quick Role Access Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {DEMO_ACCOUNTS.map((acc) => (
+                {DEMO_ACCOUNTS.filter(a => a.role !== 'Counselor').map((acc) => (
                   <button
                     key={acc.id}
                     type="button"

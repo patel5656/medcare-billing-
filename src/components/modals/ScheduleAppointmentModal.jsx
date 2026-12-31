@@ -75,7 +75,7 @@ export const ScheduleAppointmentModal = ({
   ]);
 
   const [formData, setFormData] = useState(() => {
-    const defaultProviderId = isCounselorUser ? 'prov-counselor' : (currentUser?.providerId || currentUser?.id || `doc-${currentUser?.name || 'unknown'}`);
+    const defaultProviderId = isCounselorUser ? 'prov-counselor' : (currentUser?.providerId || 'prov-fm');
     return {
       patientId: prefillPatientId || '',
       patientName: prefillPatientName || '',

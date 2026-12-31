@@ -41,13 +41,13 @@ export const CounselorBillingStatementPart1Form = ({
   };
   const dbDiagnosis = getDxText();
 
-  const dbProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || 'Jordan Miller, LCSW, BCD';
+  const dbProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || '';
   const dbPatientAddress = packetData?.patientAddress || 
     (typeof packetData?.patient?.address === 'string' ? packetData.patient.address : '') || 
     (packetData?.patient?.street ? `${packetData.patient.street || ''} ${packetData.patient.suite || ''}, ${packetData.patient.city || ''} ${packetData.patient.state || ''} ${packetData.patient.zipCode || ''}`.trim() : '') || 
     '';
   const dbMedicationBilling = packetData?.medicationBilling || 'None';
-  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '84-7891234';
+  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '';
 
   const dbAttorneyName = packetData?.attorneyName || packetData?.lawFirm || '';
   const dbAttorneyAddress = packetData?.attorneyAddress || packetData?.lawFirmAddress || '';

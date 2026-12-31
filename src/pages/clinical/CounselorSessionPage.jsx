@@ -6,6 +6,7 @@ import { apiCptService } from '../../services/api/apiCptService';
 import { apiBillingService } from '../../services/api/apiBillingService';
 import { useUIStore } from '../../store/uiStore';
 import { useAuthStore } from '../../store/authStore';
+import { stripApptMetadata } from '../../utils/stripApptMetadata';
 import { ROLES } from '../../constants/rolePermissions';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -69,7 +70,7 @@ export const CounselorSessionPage = () => {
     duration: '45 min',
     sessionType: 'Individual Psychotherapy',
     modality: 'Cognitive Behavioral Therapy (CBT) & Somatic Desensitization',
-    diagnosisCodes: ['F43.10', 'F41.1'],
+    diagnosisCodes: [],
     customDiagnosis: '',
     
     // Individualized Clinical Documentation Inputs
@@ -79,12 +80,12 @@ export const CounselorSessionPage = () => {
     
     // Mental Status Examination (MSE)
     mse: {
-      appearance: 'Neat & Appropriate, no acute distress',
-      orientation: 'Alert & Oriented x4 (Person, Place, Time, Situation)',
-      moodAffect: 'Constricted affect, congruent with post-MVA trauma',
-      speech: 'Normal rate and volume, clear tone',
-      thoughtProcess: 'Linear, goal-directed, no psychosis',
-      suicidalIdeation: 'Negative / Denies ideation, intent, or plan',
+      appearance: '',
+      orientation: '',
+      moodAffect: '',
+      speech: '',
+      thoughtProcess: '',
+      suicidalIdeation: '',
     },
 
     treatmentProvided: '',
@@ -197,7 +198,7 @@ export const CounselorSessionPage = () => {
       treatmentProvided: '',
       progressSinceLastVisit: '',
       patientResponse: '',
-      followUpPlan: 'Continue individual psychotherapy 1x/week. Practice diaphragmatic breathing and thought journal.',
+      followUpPlan: '',
       additionalNotes: '',
       aiGeneratedDraft: '',
       aiModelUsed: '',
@@ -236,7 +237,7 @@ export const CounselorSessionPage = () => {
           setFormData(prev => ({
             ...prev,
             sessionDate: note.date || prev.sessionDate,
-            presentingConcerns: c.presentingConcerns || note.soapSubjective || '',
+            presentingConcerns: stripApptMetadata(c.presentingConcerns || note.soapSubjective || ''),
             currentSymptoms: c.currentSymptoms || '',
             patientReported: c.patientReported || '',
             treatmentProvided: c.treatmentProvided || '',
@@ -244,7 +245,7 @@ export const CounselorSessionPage = () => {
             patientResponse: c.patientResponse || '',
             followUpPlan: c.followUpPlan || note.soapPlan || '',
             additionalNotes: c.additionalNotes || '',
-            aiGeneratedDraft: c.fullNoteText || c.aiDraft || (note.soapSubjective ? `${note.soapSubjective}\n\n${note.soapObjective}\n\n${note.soapAssessment}\n\n${note.soapPlan}` : ''),
+            aiGeneratedDraft: stripApptMetadata(c.fullNoteText || c.aiDraft || (note.soapSubjective ? `${note.soapSubjective}\n\n${note.soapObjective}\n\n${note.soapAssessment}\n\n${note.soapPlan}` : '')),
             aiModelUsed: c.aiModel || '',
             isApproved: note.status === 'SIGNED_LOCKED' || note.status === 'SIGNED'
           }));
@@ -259,13 +260,13 @@ export const CounselorSessionPage = () => {
     setExistingNoteObj(null);
     setFormData(prev => ({
       ...prev,
-      presentingConcerns: targetVisit.reasonForVisit || '',
+      presentingConcerns: stripApptMetadata(targetVisit.reasonForVisit || ''),
       currentSymptoms: '',
       patientReported: '',
       treatmentProvided: '',
       progressSinceLastVisit: '',
       patientResponse: '',
-      followUpPlan: 'Continue individual psychotherapy 1x/week.',
+      followUpPlan: '',
       additionalNotes: '',
       aiGeneratedDraft: '',
       aiModelUsed: '',
@@ -348,21 +349,21 @@ export const CounselorSessionPage = () => {
       } else if (parsed && parsed.subjective) {
         noteText = `1. SUBJECTIVE / PRESENTING ISSUES:\n${parsed.subjective}\n\n2. MENTAL STATUS EXAMINATION:\n${parsed.mentalStatusExam || ''}\n\n3. THERAPEUTIC INTERVENTIONS PROVIDED:\n${parsed.interventions || ''}\n\n4. PROGRESS & PATIENT RESPONSE:\n${parsed.progressAndResponse || ''}\n\n5. TREATMENT PLAN & NEXT STEPS:\n${parsed.planAndFollowUp || ''}`;
       } else {
-        noteText = res.draftText || 'AI Note Draft generated successfully.';
+        noteText = res.draftText || '';
       }
 
       setFormData(prev => ({
         ...prev,
         aiGeneratedDraft: noteText,
-        aiModelUsed: res.model || 'Google Gemini 1.5 Flash (Clinical Synthesizer)',
+        aiModelUsed: res.model || '',
         aiGeneratedAt: res.generatedAt || new Date().toLocaleTimeString(),
         isApproved: false
       }));
 
-      addToast('AI Clinical Note generated! Review and edit the draft below before saving.', 'success');
+      addToast(res.warning || 'AI Clinical Note generated! Review and edit the draft below before saving.', res.warning ? 'warning' : 'success');
     } catch (err) {
       console.error('AI Note generation error:', err);
-      addToast('Failed to generate AI note. Your entered clinical inputs were preserved.', 'error');
+      addToast(`${err.message || 'Failed to generate AI note.'} Your entered clinical inputs were preserved.`, 'error');
     } finally {
       setIsAiGenerating(false);
     }

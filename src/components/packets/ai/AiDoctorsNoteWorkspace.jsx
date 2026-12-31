@@ -8,63 +8,74 @@ import { apiCaseService } from '../../../services/api/apiCaseService';
 import { apiProviderService } from '../../../services/api/apiProviderService';
 import { useUIStore } from '../../../store/uiStore';
 import { AiDoctorsNoteForm } from './AiDoctorsNoteForm';
+import { parseDoctorNoteDraft } from '../../../utils/parseDoctorNoteDraft';
 import { triggerPrint } from '../../../utils/exportUtils';
 import { useAuthStore } from '../../../store/authStore';
-
-export const getClinicianSignatureForProvider = (providerOrReviewer) => {
-  if (!providerOrReviewer) return 'Dr. Segun Adeoye, DC / MD';
-  const text = String(providerOrReviewer).toLowerCase();
-  
-  if (text.includes('dav') || text.includes('shockwave') || text.includes('anatomy')) {
-    return 'Dr. Emily Davis, PT, DPT';
-  }
-  if (text.includes('counsel') || text.includes('hope') || text.includes('behavioral')) {
-    return 'Jordan Miller, LPC / LMFT';
-  }
-  if (text.includes('laser') || text.includes('anik')) {
-    return 'Dr. Segun Adeoye, DC';
-  }
-  if (text.includes('tecar') || text.includes('trigger') || text.includes('tpi') || text.includes('health') || text.includes('wellness') || text.includes('josmic') || text.includes('pain')) {
-    return 'Dr. Segun Adeoye, DC / MD';
-  }
-  if (text.includes('adeoye')) {
-    return 'Dr. Segun Adeoye, DC / MD';
-  }
-  if (text.includes('connor')) {
-    return 'Dr. Sarah Connor, MD';
-  }
-  return providerOrReviewer.startsWith('Dr.') ? providerOrReviewer : `Dr. ${providerOrReviewer}`;
-};
 
 export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId, setSelectedCaseId, isLocked, onBack }) => {
   const { addToast } = useUIStore();
   const { currentUser } = useAuthStore();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [lastModel, setLastModel] = useState('');
   const [selectedDocs, setSelectedDocs] = useState({});
   const [localPacketData, setLocalPacketData] = useState(packetData);
   const [activeTab, setActiveTab] = useState('form'); // 'form' or 'preview'
   const [reviewer, setReviewer] = useState(currentUser?.name || 'Attending Provider');
   const [providers, setProviders] = useState([]);
+  const [saveStatus, setSaveStatus] = useState('idle');
+  const [showSource, setShowSource] = useState(false);
 
-  const activeSignature = getClinicianSignatureForProvider(reviewer);
+  const lock = localPacketData?.clinicalDocStorage?.['AI_DOCTORS_NOTE_LOCK'];
+  const locked = isLocked || !!lock?.locked;
+
+  React.useEffect(() => {
+    const onSave = ({ detail }) => setSaveStatus(detail.status);
+    window.addEventListener('case-save', onSave);
+    return () => window.removeEventListener('case-save', onSave);
+  }, []);
+
+  // Sends only the changed namespace; the server merges it
+  const saveStorage = async (changes) => {
+    const updated = await apiCaseService.updateCase(localPacketData.id, { clinicalDocStorage: changes });
+    setLocalPacketData(prev => ({ ...prev, clinicalDocStorage: updated.clinicalDocStorage }));
+    return updated;
+  };
+
+  const activeSignature = currentUser?.name || '';
 
   const handleReviewerChange = (newReviewer) => {
     setReviewer(newReviewer);
-    const newSig = getClinicianSignatureForProvider(newReviewer);
-    if (localPacketData && localPacketData.id) {
-      const currentStorage = localPacketData.clinicalDocStorage || {};
-      const docNamespace = currentStorage["AI_DOCTORS_NOTE"] || {};
-      const updatedStorage = {
-        ...currentStorage,
+    saveStorage({ AI_DOCTORS_NOTE: { attendingReviewer: newReviewer } })
+      .catch(err => addToast(`Not saved: ${err.message}`, 'error'));
+  };
+
+  const handleLock = async () => {
+    const note = localPacketData?.clinicalDocStorage?.['AI_DOCTORS_NOTE'] || {};
+    if (!note.chiefComplaint && !note.subjectiveHistory && !note.objectiveFindings && !note.clinicalAssessment) {
+      addToast('Generate or write the note before finalizing it.', 'error');
+      return;
+    }
+    if (!window.confirm('Finalize and lock this note? It can no longer be edited.')) return;
+    try {
+      await saveStorage({
         AI_DOCTORS_NOTE: {
-          ...docNamespace,
-          attendingSignature: newSig,
-          attendingReviewer: newReviewer
+          attendingSignature: note.attendingSignature || activeSignature,
+          signatureDate: note.signatureDate || new Date().toLocaleDateString()
         }
-      };
-      const updatedPacket = { ...localPacketData, clinicalDocStorage: updatedStorage };
-      setLocalPacketData(updatedPacket);
-      apiCaseService.updateCase(localPacketData.id, { clinicalDocStorage: updatedStorage }).catch(console.error);
+      });
+      await saveStorage({ AI_DOCTORS_NOTE_LOCK: { locked: true } });
+      addToast('Note finalized and locked.', 'success');
+    } catch (err) {
+      addToast(`Could not lock: ${err.message}`, 'error');
+    }
+  };
+
+  const handleUnlock = async () => {
+    if (!window.confirm('Unlock this finalized note for editing?')) return;
+    try {
+      await saveStorage({ AI_DOCTORS_NOTE_LOCK: { locked: false, unlockedBy: currentUser?.email || '', unlockedAt: new Date().toISOString() } });
+    } catch (err) {
+      addToast(`Could not unlock: ${err.message}`, 'error');
     }
   };
 
@@ -89,7 +100,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
   }, [packetData]);
 
   // Collect available documents from clinicalDocStorage (excluding the AI note itself)
-  const docStorageKeys = Object.keys(localPacketData?.clinicalDocStorage || {}).filter(k => k !== 'AI_DOCTORS_NOTE');
+  const docStorageKeys = Object.keys(localPacketData?.clinicalDocStorage || {}).filter(k => !k.startsWith('AI_DOCTORS_NOTE'));
   
   const dbNotes = (localPacketData?.clinicalNotes || []).map(note => ({
     id: `db_note_${note.id || Math.random().toString(36).substring(7)}`,
@@ -119,7 +130,9 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
 
   const handleGenerate = async () => {
     const currentAiDoc = localPacketData?.clinicalDocStorage?.['AI_DOCTORS_NOTE'];
-    const hasExistingContent = currentAiDoc && Object.values(currentAiDoc).some(val => val && val.trim() !== '' && val !== 'Information not documented in selected records.');
+    const hasExistingContent = currentAiDoc && Object.entries(currentAiDoc).some(([key, val]) =>
+      !['attendingReviewer', 'attendingSignature', 'signatureDate'].includes(key) &&
+      typeof val === 'string' && val.trim() !== '' && val !== 'Information not documented in selected records.');
     
     if (hasExistingContent) {
       const confirmOverwrite = window.confirm("You already have content in this AI Doctor's Note. Generating a new draft will overwrite existing sections. Manual edits will be lost. Regenerate?");
@@ -146,8 +159,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
 
       const complaints = localPacketData?.chiefComplaint || 
         localPacketData?.painDescription || 
-        localPacketData?.mechanismOfInjury || 
-        (localPacketData?.accidentType ? `Injuries resulting from ${localPacketData.accidentType}` : '');
+        localPacketData?.mechanismOfInjury || '';
 
       const injuryLocations = Array.isArray(localPacketData?.selectedInjuryAreas)
         ? localPacketData.selectedInjuryAreas.join(', ')
@@ -157,55 +169,25 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
         ? localPacketData.diagnosisCodes.map(d => (typeof d === 'string' ? d : (d.code || d.description || ''))).filter(Boolean)
         : (localPacketData?.diagnosis ? [localPacketData.diagnosis] : []);
 
-      // Build serialized text of selected documents for the AI
-      let compiledDocsText = '';
-      for (const [docTitle, docContent] of Object.entries(contextData)) {
-        compiledDocsText += `\n=== RECORD: ${docTitle.toUpperCase()} ===\n`;
-        if (typeof docContent === 'object' && docContent !== null) {
-          for (const [k, v] of Object.entries(docContent)) {
-            if (v && typeof v === 'string' && !v.startsWith('data:image')) {
-              compiledDocsText += `• ${k}: ${v}\n`;
-            } else if (v && typeof v === 'number') {
-              compiledDocsText += `• ${k}: ${v}\n`;
-            }
-          }
-        } else if (typeof docContent === 'string') {
-          compiledDocsText += `${docContent}\n`;
-        }
-      }
-
       const inputData = {
         patientName,
-        dos: localPacketData?.initialDate || localPacketData?.accidentDate || new Date().toLocaleDateString(),
+        dos: localPacketData?.initialDate || '',
         accidentDate: localPacketData?.accidentDate || '',
         accidentType: localPacketData?.accidentType || '',
-        complaints: complaints || 'General musculoskeletal discomfort following accident',
+        complaints,
         painLocations: injuryLocations,
         diagnosisCodes: diagnosisList,
-        compiledDocumentation: compiledDocsText,
-        instructions: "You are an AI medical scribe. Generate a comprehensive Doctor's Note based ONLY on the provided clinical document context. Do not invent facts. Return a JSON object with these exact keys: chiefComplaint, subjectiveHistory, objectiveFindings, clinicalAssessment, treatmentsAdministered, courseOfCare, treatmentPlan, followUp. If information is missing for a key, return 'Information not documented in selected records.'.",
         context: contextData
       };
 
       const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
       
-      let generatedJSON = {};
-      try {
-        const text = res.draftText || '';
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (jsonMatch) generatedJSON = JSON.parse(jsonMatch[0]);
-        else generatedJSON = { chiefComplaint: res.draftText || 'No summary generated.' };
-      } catch(e) {
-        generatedJSON = { chiefComplaint: res.draftText };
-      }
+      const generatedJSON = parseDoctorNoteDraft(res);
 
-      const newAiDoc = { ...(currentAiDoc || {}), ...generatedJSON };
-      const updatedStorage = { ...(localPacketData?.clinicalDocStorage || {}), AI_DOCTORS_NOTE: newAiDoc };
-      
-      await apiCaseService.updateCase(localPacketData.id || localPacketData.caseId, { clinicalDocStorage: updatedStorage });
-
-      setLocalPacketData(prev => ({ ...prev, clinicalDocStorage: updatedStorage }));
-      addToast("AI Doctor's Note generated successfully!", 'success');
+      await saveStorage({ AI_DOCTORS_NOTE: generatedJSON });
+      setLastModel(res.model || '');
+      if (res.warning) addToast(res.warning, 'warning');
+      else addToast("AI Doctor's Note generated successfully!", 'success');
       setActiveTab('form');
     } catch (err) {
       console.error(err);
@@ -241,12 +223,19 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Saved
-          </div>
-          <button className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1.5 shadow-sm hover:bg-slate-50 transition cursor-pointer">
-            <Lock className="w-3.5 h-3.5 text-slate-400" /> Finalize & Lock
+          {saveStatus !== 'idle' && (
+            <div className={`px-3 py-1.5 rounded-lg text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm ${saveStatus === 'failed' ? 'bg-rose-600' : 'bg-slate-900'}`}>
+              <CheckCircle2 className="w-3.5 h-3.5" /> {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Save failed'}
+            </div>
+          )}
+          <button onClick={handleLock} disabled={locked} className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1.5 shadow-sm hover:bg-slate-50 transition cursor-pointer disabled:opacity-50">
+            <Lock className="w-3.5 h-3.5 text-slate-400" /> {locked ? 'Locked' : 'Finalize & Lock'}
           </button>
+          {lock?.locked && currentUser?.role === 'Super Admin' && (
+            <button onClick={handleUnlock} className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-700 text-[11px] font-bold shadow-sm hover:bg-amber-50 transition cursor-pointer">
+              Unlock
+            </button>
+          )}
           <button onClick={() => triggerPrint()} className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm hover:bg-teal-700 transition cursor-pointer">
             <Printer className="w-3.5 h-3.5" /> Print / PDF
           </button>
@@ -271,6 +260,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
           <label className="block text-[10px] font-bold text-slate-700 mb-1">Attending Clinician / Reviewer:</label>
           <select 
             value={reviewer} 
+            disabled={locked}
             onChange={(e) => handleReviewerChange(e.target.value)}
             className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-teal-500 cursor-pointer"
           >
@@ -308,8 +298,8 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
             </span>
             <button onClick={selectAll} className="text-[10px] font-bold text-slate-600 hover:text-teal-600 transition cursor-pointer">Select All</button>
             <button onClick={clearDocs} className="text-[10px] font-bold text-slate-600 hover:text-teal-600 transition cursor-pointer">Clear</button>
-            <button className="px-2 py-1 rounded text-teal-700 bg-teal-50 border border-teal-100 text-[10px] font-bold flex items-center gap-1 cursor-pointer">
-              View Source Text <ChevronLeft className="w-3 h-3 -rotate-90" />
+            <button onClick={() => setShowSource(v => !v)} className="px-2 py-1 rounded text-teal-700 bg-teal-50 border border-teal-100 text-[10px] font-bold flex items-center gap-1 cursor-pointer">
+              {showSource ? 'Hide' : 'View'} Source Text <ChevronLeft className="w-3 h-3 -rotate-90" />
             </button>
           </div>
         </div>
@@ -348,15 +338,30 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
         </div>
       </div>
 
+      {showSource && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 max-h-80 overflow-auto print:hidden">
+          {selectedCount === 0 ? (
+            <p className="text-xs text-slate-400 italic">Select at least one record to view its source text.</p>
+          ) : availableDocs.filter(d => selectedDocs[d.id]).map(d => (
+            <div key={d.id} className="mb-3">
+              <h3 className="text-[11px] font-bold text-slate-900">{d.title}</h3>
+              <pre className="text-[10px] text-slate-600 whitespace-pre-wrap break-words">
+                {JSON.stringify(d.data, (k, v) => (typeof v === 'string' && v.startsWith('data:image') ? '[image]' : v), 2)}
+              </pre>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* 4. GENERATION STATUS / ACTION BAR */}
       <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 print:hidden">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-slate-600 font-medium">Ready to compile {selectedCount} clinical record(s) into structured report.</span>
-          <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-mono font-bold">Model: Backend Persisted Note</span>
+          <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-mono font-bold">Model: {lastModel || 'Not generated yet'}</span>
         </div>
         <button
           onClick={handleGenerate}
-          disabled={isGenerating || selectedCount === 0}
+          disabled={locked || isGenerating || selectedCount === 0}
           className="px-4 py-2 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-bold text-[11px] rounded-full shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
           {isGenerating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
@@ -384,7 +389,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
             <Eye className="w-3.5 h-3.5" /> Standardized Document Preview
           </button>
         </div>
-        <span className="text-[10px] font-medium text-slate-400">Provider Edit Mode Active</span>
+        <span className="text-[10px] font-medium text-slate-400">{locked ? 'Finalized - read only' : 'Provider Edit Mode Active'}</span>
       </div>
 
       {/* Workspace Content Area */}
@@ -404,7 +409,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
             <AiDoctorsNoteForm 
               packetData={localPacketData} 
               isPreview={false} 
-              readOnly={isLocked} 
+              readOnly={locked} 
               reviewer={reviewer}
               activeSignature={activeSignature}
             />
@@ -414,14 +419,14 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
           <div className="bg-white border-t border-slate-200 p-4 flex items-center justify-between">
             <div>
               <h3 className="text-[11px] font-bold text-slate-900">Attending Provider Finalize / Lock</h3>
-              <p className="text-[10px] text-slate-500">{reviewer}</p>
+              <p className="text-[10px] text-slate-500">{lock?.locked ? `Locked by ${lock.lockedBy} on ${new Date(lock.lockedAt).toLocaleString()}` : reviewer}</p>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
                 Powered by <span className="text-slate-800 font-extrabold tracking-tight">Netlify</span>
               </div>
-              <button className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-[11px] font-bold shadow-sm transition cursor-pointer">
-                Finalize & Lock Document
+              <button onClick={handleLock} disabled={locked} className="disabled:opacity-50 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-[11px] font-bold shadow-sm transition cursor-pointer">
+                {locked ? 'Finalized' : 'Finalize & Lock Document'}
               </button>
             </div>
           </div>
@@ -432,7 +437,7 @@ export const AiDoctorsNoteWorkspace = ({ packetData, cases = [], selectedCaseId,
           <AiDoctorsNoteForm 
             packetData={localPacketData} 
             isPreview={true} 
-            readOnly={isLocked} 
+            readOnly={locked} 
             reviewer={reviewer}
             activeSignature={activeSignature}
           />

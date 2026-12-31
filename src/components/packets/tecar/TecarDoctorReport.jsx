@@ -1,3 +1,4 @@
+import { runDraft } from '../../../utils/aiDraft';
 import React from 'react';
 import fmLogo from '../../../assets/fm-logo.jpeg';
 import { EditableClinicalField } from '../EditableClinicalField';
@@ -23,23 +24,8 @@ export const TecarDoctorReport = ({
   const getField = (key, fallback = '') => (blankMode ? '' : (storage[key] !== undefined ? storage[key] : fallback));
 
   const handleAutoDraftAi = async () => {
-    const injuryAreas = Array.isArray(packetData?.selectedInjuryAreas) && packetData.selectedInjuryAreas.length > 0
-      ? packetData.selectedInjuryAreas.join(', ')
-      : 'cervical and lumbar paraspinal regions';
-    const accidentDate = packetData?.accidentDate || packetData?.dateOfAccident || '';
-    const draftFields = {
-      reasonAndSymptoms: `Patient presents for evaluation and TECAR therapy targeting ${injuryAreas}${accidentDate ? ` following motor vehicle accident on ${accidentDate}` : ''}. Patient reports persistent localized pain, stiffness, and restricted range of motion.`,
-      examFindings: `Physical examination reveals localized tenderness, paraspinal muscle guarding, and decreased active range of motion in ${injuryAreas}.`,
-      reasonForTecar: `TECAR (Capacitive and Resistive Energy Transfer) therapy is medically indicated to deliver deep-tissue thermal and non-thermal biostimulation, reduce myofascial inflammation, accelerate tissue repair, and restore joint mobility.`,
-      treatmentPlan: `Initiate structured course of TECAR therapy targeting ${injuryAreas} (2-3 sessions per week), monitoring pain reduction, range of motion, and functional tolerance at each visit.`,
-    };
-    if (typeof packetData?.onUpdateClinicalDoc === 'function') {
-      packetData.onUpdateClinicalDoc('TECAR_REPORT', { ...storage, ...draftFields });
-    } else if (packetData?.clinicalDocStorage) {
-      packetData.clinicalDocStorage['TECAR_REPORT'] = { ...storage, ...draftFields };
-    }
-    window.dispatchEvent(new CustomEvent('clinicalDocUpdated', { detail: { docKey: 'TECAR_REPORT', data: draftFields } }));
-    setTick((t) => t + 1);
+    const saved = await runDraft({ packetData, type: 'TECAR_REPORT', docKey: 'TECAR_REPORT' });
+    if (saved) setTick((t) => t + 1);
   };
 
   return (

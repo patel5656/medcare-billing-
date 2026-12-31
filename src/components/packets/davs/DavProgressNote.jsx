@@ -1,4 +1,5 @@
 // src/components/packets/davs/DavProgressNote.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -36,7 +37,7 @@ export const DavProgressNote = ({ notePage = 1, blankMode = false, packetData = 
 
   const progressStatus = blankMode || !packetData 
     ? '' 
-    : (storage.progressStatus || packetData.progressStatus || packetData.clinicalProgressStatus || packetData.progressNoteStatus || packetData.progressNote?.progressStatus || packetData.progressNote?.status || (pageNum === 2 ? 'Significant Functional Improvement' : 'Moderate Progress / Active Therapy'));
+    : (storage.progressStatus || packetData.progressStatus || packetData.clinicalProgressStatus || packetData.progressNoteStatus || packetData.progressNote?.progressStatus || packetData.progressNote?.status || '');
 
   const subjectiveText = blankMode || !packetData 
     ? '' 
@@ -52,68 +53,11 @@ export const DavProgressNote = ({ notePage = 1, blankMode = false, packetData = 
 
   // 1-Click AI Auto-Draft Generator for Clinical Progress Note (Page 1 or Page 2)
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-
-    const patientNameVal = patientName || 'Patient';
-    const areaText = Array.isArray(packetData.selectedInjuryAreas) ? packetData.selectedInjuryAreas.join(', ') : (packetData.injuryBodyParts || 'Cervical and Lumbar spine');
-
-    const inputData = {
-      notePage: pageNum,
-      patientName: patientNameVal,
-      dos: noteDos || new Date().toLocaleDateString(),
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Spinal pain, stiffness, and myofascial hypertonicity',
-      painLocations: areaText,
-      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2']
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('DAVS_PROGRESS_NOTE', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = JSON.parse(text);
-    } catch (e) {
-      parsed = {};
-    }
-
-    const defaultSubjective = pageNum === 2
-      ? `Patient presents for ongoing progress evaluation. Reports meaningful reduction in cervical and lumbar pain (rated 2-3/10). Notes significant improvement in functional endurance, driving tolerance, and daily activities with only occasional post-exertional stiffness.`
-      : `Patient presents for clinical progress evaluation following motor vehicle accident. Reports moderate relief in cervical and lumbar paraspinal pain following initial ESWT shockwave sessions (pain rated 5-6/10). Complains of persistent morning stiffness and muscle tightness during prolonged sitting.`;
-
-    const defaultObjective = pageNum === 2
-      ? `Re-examination demonstrates marked reduction in paraspinal muscle hypertonicity and trigger point irritability. Cervical and lumbar active range of motion is within 90-95% of normal limits with minimal end-range discomfort. Strength 5/5 bilaterally. No neurological deficits.`
-      : `Palpation reveals taut myofascial bands and localized trigger points with moderate tenderness across cervical and lumbar paraspinal musculature. Active range of motion is moderately restricted (15-20%) due to pain and muscular guarding. Reflexes and sensation intact.`;
-
-    const defaultPlan = pageNum === 2
-      ? `1. Transition to maintenance ESWT shockwave therapy and progressive functional rehabilitation.\n2. Advance dynamic spinal core stabilization and ergonomic home exercise program.\n3. Prepare for discharge criteria and re-evaluate in 2-3 weeks.`
-      : `1. Continue Extracorporeal Shockwave Therapy (ESWT Radial protocol: 2.0-2.5 bar, 15 Hz, 2,000 pulses) twice weekly.\n2. Active-assisted stretching and gentle core stabilization exercises.\n3. Clinical re-evaluation in 2 weeks.`;
-
-    const defaultStatus = pageNum === 2
-      ? 'Significant Functional Improvement'
-      : 'Moderate Progress / Active Therapy';
-
-    const newProgDoc = {
-      ...(packetData.clinicalDocStorage?.[docKey] || {}),
-      progressStatus: parsed.progressStatus || storage.progressStatus || defaultStatus,
-      subjective: parsed.subjective || storage.subjective || defaultSubjective,
-      objective: parsed.objective || storage.objective || defaultObjective,
-      plan: parsed.plan || storage.plan || defaultPlan
-    };
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = {
-      ...currentStorage,
-      [docKey]: newProgDoc
-    };
-
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-
-    if (addToast) addToast(`AI Clinical Progress Note (Page ${pageNum}) generated successfully!`, "success");
-    setLocalVersion(v => v + 1);
+    const saved = await runDraft({
+      packetData, type: 'DAVS_PROGRESS_NOTE', docKey,
+      extra: { notePage: pageNum, dos: noteDos || '' }
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   return (

@@ -1,3 +1,4 @@
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import bodyImage from '../../../assets/body_image.png';
 import { EditableClinicalField } from '../EditableClinicalField';
@@ -134,13 +135,13 @@ export const DavEswtProcedureForm = ({
   const docKey = `DAV_ESWT_${pageIndex}`;
 
   // Procedure Tolerated & Duration Completed
-  const initialProcTolerated = isShow ? (storage.procedureTolerated || proc.procedureTolerated || proc.tolerated || packetData.procedureTolerated || 'YES') : '';
+  const initialProcTolerated = isShow ? (storage.procedureTolerated || proc.procedureTolerated || proc.tolerated || packetData.procedureTolerated || '') : '';
   const [procedureTolerated, setProcedureTolerated] = useState(initialProcTolerated);
 
-  const initialDurCompleted = isShow ? (storage.durationCompleted || proc.durationCompleted || packetData.durationCompleted || 'YES') : '';
+  const initialDurCompleted = isShow ? (storage.durationCompleted || proc.durationCompleted || packetData.durationCompleted || '') : '';
   const [durationCompleted, setDurationCompleted] = useState(initialDurCompleted);
 
-  const [bltCreamVal, setBltCreamVal] = useState(storage.bltCream || (isShow ? (proc.bltCream || 'YES') : ''));
+  const [bltCreamVal, setBltCreamVal] = useState(storage.bltCream || (isShow ? (proc.bltCream || '') : ''));
 
   useEffect(() => {
     if (storage.procedureTolerated !== undefined) setProcedureTolerated(storage.procedureTolerated);
@@ -324,58 +325,14 @@ export const DavEswtProcedureForm = ({
 
   // 1-Click AI Auto-Draft Generator for ESWT Shockwave Procedure Form
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-
-    const areaText = treatmentAreas || (Array.isArray(packetData.selectedInjuryAreas) ? packetData.selectedInjuryAreas.join(', ') : (packetData.injuryBodyParts || 'Cervical & Lumbar Spine'));
-
-    const inputData = {
-      patientName,
-      dos: procDate || new Date().toLocaleDateString(),
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Soft tissue inflammation and myofascial trigger points',
-      painLocations: areaText,
-      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
-      compiledDocumentation: `PROCEDURE LOG: Extracorporeal Shockwave Therapy (ESWT Radial Device - CPT 0295T / 97039).
-DOS: ${procDate || 'Current'}.
-Treatment Area: ${areaText}.
-Allergies: ${allergies || 'NKDA'}.
-Accident Context: ${packetData.accidentType || 'MVC'}.`
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = { chiefComplaint: text };
-    } catch (e) {
-      parsed = { chiefComplaint: res.draftText };
+    const saved = await runDraft({
+      packetData, type: 'ESWT_PROCEDURE', docKey,
+      extra: { dos: procDate || '', allergies: allergies || '' }
+    });
+    if (saved) {
+      if (saved.bltCream) setBltCreamVal(saved.bltCream);
+      setLocalVersion(v => v + 1);
     }
-
-    const newEswtDoc = {
-      ...(packetData.clinicalDocStorage?.[docKey] || {}),
-      ptHx: storage.ptHx || (packetData.accidentType ? `MVA - ${packetData.accidentType}` : 'Auto accident injury'),
-      treatmentAreas: areaText,
-      barSetting: storage.barSetting || '2.0 - 2.5 bar',
-      hzSetting: storage.hzSetting || '15 Hz',
-      dose: storage.dose || '0.16 mJ/mm²',
-      totalWaves: storage.totalWaves || '2,500 pulses',
-      bltCream: storage.bltCream || 'Topical acoustic coupling gel applied'
-    };
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = {
-      ...currentStorage,
-      [docKey]: newEswtDoc
-    };
-
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-
-    if (addToast) addToast("AI Shockwave ESWT procedure log generated successfully!", "success");
-    setLocalVersion(v => v + 1);
   };
 
   return (

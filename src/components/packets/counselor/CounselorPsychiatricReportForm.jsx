@@ -23,12 +23,12 @@ export const CounselorPsychiatricReportForm = ({ blankMode = false, packetData =
     (packetData?.patient?.street ? `${packetData.patient.street || ''} ${packetData.patient.suite || ''}, ${packetData.patient.city || ''} ${packetData.patient.state || ''} ${packetData.patient.zipCode || ''}`.trim() : '') || 
     '';
 
-  const dbTreatingProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || 'Jordan Miller, LCSW, BCD';
-  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '84-7891234';
-  const dbInjuries = packetData?.injuryBodyParts || (Array.isArray(packetData?.patient?.selectedInjuryAreas) ? packetData.patient.selectedInjuryAreas.join(', ') : '') || 'neck, back, and musculoskeletal discomfort';
-  const dbAllergies = packetData?.patient?.knownAllergies || 'No Known Drug Allergy.';
-  const dbMedications = packetData?.patient?.currentMedications || 'No psychiatric medication was prescribed or managed during the documented behavioral-health course of care.';
-  const dbPastHistory = packetData?.patient?.pastMedicalHistory || 'No significant psychiatric history reported prior to the motor vehicle collision.';
+  const dbTreatingProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || '';
+  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '';
+  const dbInjuries = packetData?.injuryBodyParts || (Array.isArray(packetData?.patient?.selectedInjuryAreas) ? packetData.patient.selectedInjuryAreas.join(', ') : '') || '';
+  const dbAllergies = packetData?.patient?.knownAllergies || '';
+  const dbMedications = packetData?.patient?.currentMedications || '';
+  const dbPastHistory = packetData?.patient?.pastMedicalHistory || '';
 
   // Calculate age helper
   const calculateAge = (dobString) => {
@@ -69,14 +69,11 @@ export const CounselorPsychiatricReportForm = ({ blankMode = false, packetData =
     age: storage.age !== undefined ? storage.age : calculatedAge,
 
     // Narrative & Clinical Sections
-    presentingConcerns: storage.presentingConcerns !== undefined ? storage.presentingConcerns : 
-      `${dbPatientName || 'The patient'} presented for behavioral-health evaluation after a ${(dbAccidentType || 'motor-vehicle accident').toLowerCase()}${dbAccidentLocation ? ` in ${dbAccidentLocation}` : ''}${dbAccidentDate ? ` on ${dbAccidentDate}` : ''}. Symptoms included recurrent accident-related distress, disrupted sleep, increased nervousness, intrusive recollections, difficulty concentrating, and apprehension with vehicle travel, alongside ${dbInjuries}.`,
+    presentingConcerns: storage.presentingConcerns !== undefined ? storage.presentingConcerns : '',
 
-    precipitatingEvent1: storage.precipitatingEvent1 !== undefined ? storage.precipitatingEvent1 :
-      `The patient described the collision as sudden and physically and emotionally distressing. Following the accident, persistent discomfort involving ${dbInjuries} contributed to increased tension, sleep disruption, and difficulty returning to usual daily routines.`,
+    precipitatingEvent1: storage.precipitatingEvent1 !== undefined ? storage.precipitatingEvent1 : '',
 
-    precipitatingEvent2: storage.precipitatingEvent2 !== undefined ? storage.precipitatingEvent2 :
-      'Recurrent memories of the collision, avoidance of accident-related reminders, heightened vigilance, and anxiety during vehicle travel were reported. Physical discomfort was noted to intensify emotional distress and interfere with concentration, mobility, and day-to-day functional tolerance.',
+    precipitatingEvent2: storage.precipitatingEvent2 !== undefined ? storage.precipitatingEvent2 : '',
 
     pastMedicalHistory: storage.pastMedicalHistory !== undefined ? storage.pastMedicalHistory : dbPastHistory,
     currentMedications: storage.currentMedications !== undefined ? storage.currentMedications : dbMedications,
@@ -99,14 +96,11 @@ export const CounselorPsychiatricReportForm = ({ blankMode = false, packetData =
         taxId: s.taxId !== undefined ? s.taxId : dbTaxId,
         age: s.age !== undefined ? s.age : ageNow,
 
-        presentingConcerns: s.presentingConcerns !== undefined ? s.presentingConcerns : 
-          `${s.patientName || dbPatientName || 'The patient'} presented for behavioral-health evaluation after a ${(s.accidentType || dbAccidentType || 'motor-vehicle accident').toLowerCase()}${s.accidentLocation || dbAccidentLocation ? ` in ${s.accidentLocation || dbAccidentLocation}` : ''}${s.accidentDate || dbAccidentDate ? ` on ${s.accidentDate || dbAccidentDate}` : ''}. Symptoms included recurrent accident-related distress, disrupted sleep, increased nervousness, intrusive recollections, difficulty concentrating, and apprehension with vehicle travel, alongside ${dbInjuries}.`,
+        presentingConcerns: s.presentingConcerns !== undefined ? s.presentingConcerns : '',
 
-        precipitatingEvent1: s.precipitatingEvent1 !== undefined ? s.precipitatingEvent1 :
-          `The patient described the collision as sudden and physically and emotionally distressing. Following the accident, persistent discomfort involving ${dbInjuries} contributed to increased tension, sleep disruption, and difficulty returning to usual daily routines.`,
+        precipitatingEvent1: s.precipitatingEvent1 !== undefined ? s.precipitatingEvent1 : '',
 
-        precipitatingEvent2: s.precipitatingEvent2 !== undefined ? storage.precipitatingEvent2 :
-          'Recurrent memories of the collision, avoidance of accident-related reminders, heightened vigilance, and anxiety during vehicle travel were reported. Physical discomfort was noted to intensify emotional distress and interfere with concentration, mobility, and day-to-day functional tolerance.',
+        precipitatingEvent2: s.precipitatingEvent2 !== undefined ? s.precipitatingEvent2 : '',
 
         pastMedicalHistory: s.pastMedicalHistory !== undefined ? s.pastMedicalHistory : dbPastHistory,
         currentMedications: s.currentMedications !== undefined ? s.currentMedications : dbMedications,

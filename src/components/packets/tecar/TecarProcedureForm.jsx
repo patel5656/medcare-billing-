@@ -1,4 +1,5 @@
 // src/components/packets/tecar/TecarProcedureForm.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -42,62 +43,11 @@ export const TecarProcedureForm = ({ dos = '', readOnly = false, blankMode = fal
 
   // 1-Click AI Auto-Draft Generator for TECAR Procedure Log
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-
-    const diagVal = diagnosisText || (Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCodes.join(', ') : 'M54.2 Cervicalgia, M54.50 Lumbago');
-    const regionVal = anatomicalRegionText || (Array.isArray(packetData.selectedInjuryAreas) ? packetData.selectedInjuryAreas.join(', ') : (packetData.injuryBodyParts || 'Cervical & Lumbar Paraspinal Musculature'));
-
-    const inputData = {
-      patientName: patientNameVal,
-      dos: activeDos || new Date().toLocaleDateString(),
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Musculoskeletal hypertonicity following trauma',
-      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || regionVal,
-      diagnosisCodes: packetData.diagnosisCodes || (diagVal ? [diagVal] : ['M54.50', 'M54.2']),
-      compiledDocumentation: `PROCEDURE LOG: Capacitive and Resistive Energy Transfer (TECAR Therapy - CPT 97024).
-DOS: ${activeDos || 'Current'}.
-Anatomical Target: ${regionVal}.
-Diagnoses: ${diagVal}.
-Accident Context: ${packetData.accidentType || 'MVC'}.`
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = { chiefComplaint: text };
-    } catch (e) {
-      parsed = { chiefComplaint: res.draftText };
-    }
-
-    const newTecarDoc = {
-      ...(packetData.clinicalDocStorage?.[docKey] || {}),
-      diagnosisText: diagVal,
-      anatomicalRegion: regionVal,
-      cetElectrodeSize: storage.cetElectrodeSize || '60mm Medium',
-      cetPower: storage.cetPower || '45%',
-      cetDuration: storage.cetDuration || '10 mins',
-      retElectrodeSize: storage.retElectrodeSize || '70mm Large',
-      retPower: storage.retPower || '40%',
-      retDuration: storage.retDuration || '10 mins',
-      totalTreatmentTime: storage.totalTreatmentTime || '20 mins',
-      clinicalNotes: parsed.courseOfCare || parsed.treatmentsAdministered || `Patient received targeted TECAR therapy to ${regionVal}. Capacitive (CET) mode applied for superficial vascularization and deep resistive (RET) mode applied for deep fascial relaxation. Patient tolerated procedure well with immediate decrease in palpable muscle spasm and improved local tissue pliability.`
-    };
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = {
-      ...currentStorage,
-      [docKey]: newTecarDoc
-    };
-
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-
-    if (addToast) addToast("AI TECAR procedure log generated successfully!", "success");
-    setLocalVersion(v => v + 1);
+    const saved = await runDraft({
+      packetData, type: 'TECAR_PROCEDURE', docKey,
+      extra: { dos: activeDos || '', anatomicalRegion: anatomicalRegionText || '', diagnosisText: diagnosisText || '' }
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   return (

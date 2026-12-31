@@ -46,7 +46,7 @@ export const DavsEswtFormPage = () => {
     hzSetting: '',
     dose: '',
     totalWaves: '',
-    bltCream: 'YES',
+    bltCream: '',
     reaction: ''
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -113,10 +113,10 @@ export const DavsEswtFormPage = () => {
     setIsLoading(true);
     try {
       const selectedPatient = patients.find(p => p.id === formData.patientId);
-      const caseIdToUse = activeCaseId || selectedPatient?.caseId || 'case-001';
+      const caseIdToUse = activeCaseId || selectedPatient?.caseId || '';
 
       const note = await apiClinicalNoteService.createNote({
-        patientId: formData.patientId || 'pat-001',
+        patientId: formData.patientId,
         patientName: formData.patientName || 'Demo Patient',
         caseId: caseIdToUse,
         providerId: 'prov-davs',

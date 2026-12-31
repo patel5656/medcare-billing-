@@ -25,7 +25,7 @@ export const CounselorTreatmentSummaryForm = ({
   const dbDob = packetData?.patient?.dob || packetData?.dob || packetData?.patientDob || '';
   const dbAccidentDate = packetData?.accidentDate || packetData?.doa || packetData?.dateOfAccident || '';
   const dbAccidentType = packetData?.accidentType || 'Motor-Vehicle Accident';
-  const dbTreatingProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || 'Jordan Miller, LCSW, BCD';
+  const dbTreatingProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || '';
   
   // Real patient-specific counseling visits state
   const [counselingVisits, setCounselingVisits] = useState(() => {
@@ -117,7 +117,7 @@ export const CounselorTreatmentSummaryForm = ({
     : dynamicTotalVisitsStr;
 
   const dbNpi = packetData?.providerNpi || bill?.identifiers?.npi || bill?.renderingProvider?.npi || '1487965213';
-  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '84-7891234';
+  const dbTaxId = packetData?.taxId || bill?.identifiers?.taxId || bill?.billingProvider?.taxId || '';
   
   const effectiveTreatmentPeriod = (storage.treatmentPeriodManual && storage.treatmentPeriod !== undefined)
     ? storage.treatmentPeriod
@@ -426,7 +426,7 @@ export const CounselorTreatmentSummaryForm = ({
           Summary of Counseling / Post-Accident Emotional Recovery Services
         </h3>
         <p className="text-[11px] leading-relaxed text-slate-700 text-justify">
-          {blankMode ? '' : `${formData.patientName} received behavioral-health services beginning August 4, 2026, following a ${formData.accidentType.toLowerCase()} dated ${formData.accidentDate}. The course of care included an initial psychiatric diagnostic evaluation followed by individual psychotherapy visits. Progress notes were prepared for the documented visits to reflect the counseling services, therapeutic interventions, and treatment review recorded during the course of care.`}
+          {blankMode || !visitCount ? '' : `${formData.patientName} had ${visitCount} documented psychotherapy visit(s) through ${latestDate}.`}
         </p>
       </div>
 
@@ -546,7 +546,6 @@ export const CounselorTreatmentSummaryForm = ({
       {/* Bottom Summary Narrative & Attestation */}
       <div className="mt-2 text-[11px] leading-relaxed text-slate-700 text-justify">
         <p>
-          The counseling course addressed post-accident emotional concerns through evaluation, psychotherapy, coping-skills development, anxiety-management strategies, and treatment review. Continued use of learned coping and emotional-regulation strategies was encouraged, with additional behavioral-health evaluation recommended if emotional symptoms return, worsen, or substantially interfere with everyday functioning.
         </p>
       </div>
 

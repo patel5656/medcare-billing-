@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiCaseService } from '../../services/api/apiCaseService';
+import { useUIStore } from '../../store/uiStore';
 
 /**
  * Scalable document-scoped persistence field for Clinical Packets.
@@ -42,17 +43,16 @@ export const EditableClinicalField = ({
   const handleSave = async (newValue) => {
     if (!packetData || !packetData.id) return;
     
+    const currentStorage = packetData.clinicalDocStorage || {};
+    const updatedDoc = { ...(currentStorage[docKey] || {}), [field]: newValue };
+    // Update before saving so a second quick edit does not drop this one
+    packetData.clinicalDocStorage = { ...currentStorage, [docKey]: updatedDoc };
+
     try {
-      const currentStorage = packetData.clinicalDocStorage || {};
-      const docNamespace = currentStorage[docKey] || {};
-      
-      const updatedDoc = { ...docNamespace, [field]: newValue };
-      const updatedStorage = { ...currentStorage, [docKey]: updatedDoc };
-      
-      await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-      packetData.clinicalDocStorage = updatedStorage;
+      await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: { [docKey]: { [field]: newValue } } });
     } catch (err) {
       console.error(`Failed to save field ${field} to namespace ${docKey}`, err);
+      useUIStore.getState().addToast(`Not saved: ${err.message}`, 'error');
     }
   };
 

@@ -151,8 +151,8 @@ export const AnikTherapyAssessmentForm = ({
   const dbDates = getDistinctDates();
 
   // Set Visit 1 and Visit 2 dates from DB
-  const visit1Date = dbDates[0] || '09/08/2026';
-  const visit2Date = dbDates[1] || (dbDates[0] && dbDates[0] !== '09/08/2026' ? dbDates[0] : '09/10/2026');
+  const visit1Date = dbDates[0] || '';
+  const visit2Date = dbDates[1] || '';
 
   // Initial visit states dynamically populated from DB
   const getInitialVisit = (visitIndex, defaultDate, defaultTolerance, defaultProgress, defaultPlan) => {
@@ -383,7 +383,7 @@ export const AnikTherapyAssessmentForm = ({
                     className="bg-transparent text-white font-black border-b border-white/50 text-center text-xs outline-none w-24"
                   />
                 ) : (
-                  <span>{visit.date || (vIdx === 0 ? '09/08/2026' : '09/10/2026')}</span>
+                  <span>{visit.date || ''}</span>
                 )}
               </div>
 

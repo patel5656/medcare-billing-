@@ -1,4 +1,5 @@
 // src/components/packets/tpi/TpiAssessmentForm.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -116,64 +117,30 @@ export const TpiAssessmentForm = ({ readOnly = false, blankMode = false, packetD
 
   // 1-Click AI Auto-Draft for TPI Assessment
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-    
-    try {
-      const inputData = {
-        patientName: patientNameVal,
-        accidentDate: packetData.accidentDate || '',
-        accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-        complaints: packetData.chiefComplaint || packetData.painDescription || 'Cervical, thoracic, and lumbar myofascial pain and spasm',
-        painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical and Lumbar Spine',
-        diagnosisCodes: packetData.diagnosisCodes || ['M79.1', 'M54.2', 'S13.4']
-      };
-
-      const res = await apiClinicalNoteService.generateAiDraft('TPI_ASSESSMENT', inputData);
-      
-      let parsed = {};
-      try {
-        const text = res.draftText || '';
-        const match = text.match(/\{[\s\S]*\}/);
-        if (match) parsed = JSON.parse(match[0]);
-        else parsed = { chiefComplaint: text };
-      } catch (e) {
-        parsed = { chiefComplaint: res.draftText };
+    let muscleOverrides;
+    const saved = await runDraft({
+      packetData, type: 'TPI_ASSESSMENT', docKey: 'TPI_ASSESSMENT',
+      map: (d) => {
+        const named = (d.affectedMuscles || []).map(m => m.toLowerCase());
+        if (named.length) {
+          muscleOverrides = { ...(storage.muscleOverrides || {}) };
+          MUSCLE_ITEMS.forEach(item => {
+            if (named.some(m => item.toLowerCase().includes(m) || m.includes(item.toLowerCase()))) muscleOverrides[item] = true;
+          });
+        }
+        return {
+          painScore: d.painScore,
+          chiefComplaint: d.chiefComplaint,
+          muscleOverrides,
+          palpationFindings: d.palpationFindings,
+          treatmentPlan: d.treatmentPlan
+        };
       }
-
-      const newPainScore = typeof parsed.painScore === 'number' ? parsed.painScore : (defaultPainScore || 7);
-      const muscleOverrides = { ...(storage.muscleOverrides || {}) };
-      if (Array.isArray(parsed.affectedMuscles)) {
-        MUSCLE_ITEMS.forEach(item => {
-          muscleOverrides[item] = parsed.affectedMuscles.some(m => item.toLowerCase().includes(m.toLowerCase()) || m.toLowerCase().includes(item.toLowerCase().split(' ')[0]));
-        });
-      }
-
-      const newTpiDoc = {
-        ...(packetData.clinicalDocStorage?.TPI_ASSESSMENT || {}),
-        painScore: newPainScore,
-        chiefComplaint: parsed.chiefComplaint || chiefComplaintText,
-        muscleOverrides: muscleOverrides,
-        palpationFindings: parsed.palpationFindings || palpationFindingsText,
-        treatmentPlan: parsed.treatmentPlan || treatmentPlanText
-      };
-
-      const currentStorage = packetData.clinicalDocStorage || {};
-      const updatedStorage = {
-        ...currentStorage,
-        TPI_ASSESSMENT: newTpiDoc
-      };
-
-      await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-      packetData.clinicalDocStorage = updatedStorage;
-
-      setSelectedPainScore(newPainScore);
-      setMuscleState(muscleOverrides);
-
-      if (addToast) addToast("AI Trigger Point Assessment generated and applied successfully!", "success");
+    });
+    if (saved) {
+      if (saved.painScore !== undefined) setSelectedPainScore(saved.painScore);
+      if (saved.muscleOverrides) setMuscleState(saved.muscleOverrides);
       setLocalVersion(v => v + 1);
-    } catch (err) {
-      console.error('Failed to generate AI TPI assessment draft:', err);
-      if (addToast) addToast(err.message || "Failed to generate AI draft", "error");
     }
   };
 

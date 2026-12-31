@@ -18,11 +18,11 @@ const PAIN_LOCATIONS = [
 export const JosmicPainFormPage = () => {
   const [patients, setPatients] = useState([]);
   const [selectedPatientId, setSelectedPatientId] = useState('');
-  const [chiefComplaint, setChiefComplaint] = useState('Motor vehicle collision resulting in severe neck and lower back pain');
-  const [selectedLocations, setSelectedLocations] = useState(['Neck', 'Lower back', 'Left ankle']);
-  const [painScale, setPainScale] = useState(7);
-  const [hpiText, setHpiText] = useState('Patient was involved in a rear-end MVA on 12/27/2025. Immediate pain reported in cervical and lumbar spine.');
-  const [planText, setPlanText] = useState('Ordered MRI cervical/lumbar. Recommend ESWT and Laser therapy 3x weekly.');
+  const [chiefComplaint, setChiefComplaint] = useState('');
+  const [selectedLocations, setSelectedLocations] = useState([]);
+  const [painScale, setPainScale] = useState(0);
+  const [hpiText, setHpiText] = useState('');
+  const [planText, setPlanText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { addToast } = useUIStore();
   const { currentUser } = useAuthStore();
@@ -56,9 +56,9 @@ export const JosmicPainFormPage = () => {
       const patientNameToSave = selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : 'Unknown Patient';
       
       const note = await apiClinicalNoteService.createNote({
-        patientId: selectedPatientId || 'pat-001',
+        patientId: selectedPatientId,
         patientName: patientNameToSave,
-        caseId: 'case-001',
+        caseId: '',
         providerId: currentUser?.providerId || currentUser?.id || 'prov-josmic',
         providerName: currentUser?.name || 'FM Health and Wellness Center',
         type: 'JOSMIC_PAIN',

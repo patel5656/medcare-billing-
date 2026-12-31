@@ -37,8 +37,8 @@ export const AddAttorneyModal = ({ isOpen, onClose, onAttorneyAdded }) => {
       addToast(`Law Firm "${added.firm}" registered to clinic network!`, 'success');
       if (onAttorneyAdded) onAttorneyAdded(added);
       onClose();
-    } catch {
-      addToast('Failed to register law firm', 'error');
+    } catch (err) {
+      addToast(err.message || 'Failed to register law firm', 'error');
     } finally {
       setLoading(false);
     }

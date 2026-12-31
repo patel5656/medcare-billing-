@@ -90,10 +90,11 @@ export const CounselorSessionModal = ({ isOpen, onClose, onNoteSaved }) => {
   // When selected case changes, pre-select its diagnosis codes
   useEffect(() => {
     if (selectedCaseObj) {
-      const initialCodes = caseDiagnoses.map(d => d.code);
+      // Pre-select only what the case itself documents
+      const initialCodes = rawDiagnoses.length > 0 ? caseDiagnoses.map(d => d.code) : [];
       setFormData(prev => ({
         ...prev,
-        diagnosisCodes: initialCodes.length > 0 ? initialCodes : ['F43.10', 'F41.1']
+        diagnosisCodes: initialCodes
       }));
     }
   }, [formData.caseId]);
@@ -142,7 +143,7 @@ export const CounselorSessionModal = ({ isOpen, onClose, onNoteSaved }) => {
       const activeUser = window.localStorage.getItem('medpractice_auth_session') ? JSON.parse(window.localStorage.getItem('medpractice_auth_session')) : null;
       let finalProviderId = currentUser?.providerId || currentUser?.id || 'prov-counselor';
       
-      const pId = selectedCase.patientId || selectedCase.patient?.id || 'pat-001';
+      const pId = selectedCase.patientId || selectedCase.patient?.id;
       const cId = selectedCase.id || selectedCase.caseId;
 
       // 1. Record completed visit in DB

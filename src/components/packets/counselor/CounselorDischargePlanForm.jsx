@@ -20,7 +20,7 @@ export const CounselorDischargePlanForm = ({ blankMode = false, packetData = nul
   const latestDate = realLatestDate || allEncounterDates[allEncounterDates.length - 1] || '';
 
   const dbDischargeDate = realLatestDate || packetData?.dischargeDate || packetData?.finalTreatmentReview || latestDate || '';
-  const dbProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || 'Jordan Miller, LCSW, BCD';
+  const dbProvider = packetData?.treatingProvider || bill?.renderingProvider?.name || '';
   const dbSigDate = dbDischargeDate || '';
   const dbPainAreas = packetData?.injuryBodyParts || (Array.isArray(packetData?.patient?.selectedInjuryAreas) ? packetData.patient.selectedInjuryAreas.join(', ') : '') || 'reported musculoskeletal discomfort';
   const completedAppointments = (packetData?.appointments || []).filter(a => (a.status || '').toUpperCase() === 'COMPLETED');
@@ -36,36 +36,32 @@ export const CounselorDischargePlanForm = ({ blankMode = false, packetData = nul
 
   // Form State
   const [formData, setFormData] = useState({
-    sessionNarrative: storage.sessionNarrative !== undefined ? storage.sessionNarrative :
-      `Today's session addressed the patient's emotional difficulties associated with the psychological and functional burden of persistent discomfort involving ${dbPainAreas}. Guided techniques for coping skills and maintaining appropriate activities were reviewed. The therapeutic focus remained on strengthening confidence, reducing avoidance, improving sleep, and supporting meaningful daily functioning.`,
+    sessionNarrative: storage.sessionNarrative !== undefined ? storage.sessionNarrative : '',
 
     dischargePlanHeader: storage.dischargePlanHeader !== undefined ? storage.dischargePlanHeader :
       'Discharge and Follow-Up Plan',
 
-    dischargePlanText: storage.dischargePlanText !== undefined ? storage.dischargePlanText :
-      `Following completion of the planned ${dbTotalEncounters}-encounter course, the patient was discharged${dbDischargeDate ? ` on ${dbDischargeDate}` : ''}. ${dbPronoun} was advised to continue the coping strategies developed during treatment, seek appropriate medical follow-up for ${dbPainAreas}, and obtain additional behavioral-health care if trauma-related symptoms recur, worsen, or significantly interfere with daily functioning or safety. Emergency assistance should be sought for any acute psychiatric or safety crisis.`,
+    dischargePlanText: storage.dischargePlanText !== undefined ? storage.dischargePlanText : '',
 
-    providerSignature: storage.providerSignature !== undefined ? storage.providerSignature : dbProvider,
-    electronicSignatureText: storage.electronicSignatureText !== undefined ? storage.electronicSignatureText : 'ELECTRONICALLY SIGNED',
-    signatureDate: storage.signatureDate !== undefined ? storage.signatureDate : dbSigDate,
+    providerSignature: storage.providerSignature !== undefined ? storage.providerSignature : '',
+    electronicSignatureText: storage.electronicSignatureText !== undefined ? storage.electronicSignatureText : '',
+    signatureDate: storage.signatureDate !== undefined ? storage.signatureDate : '',
   });
 
   useEffect(() => {
     if (!blankMode) {
       const s = packetData?.clinicalDocStorage?.[docKey] || {};
       setFormData({
-        sessionNarrative: s.sessionNarrative !== undefined ? s.sessionNarrative :
-          `Today's session addressed the patient's emotional difficulties associated with the psychological and functional burden of persistent discomfort involving ${dbPainAreas}. Guided techniques for coping skills and maintaining appropriate activities were reviewed. The therapeutic focus remained on strengthening confidence, reducing avoidance, improving sleep, and supporting meaningful daily functioning.`,
+        sessionNarrative: s.sessionNarrative !== undefined ? s.sessionNarrative : '',
 
         dischargePlanHeader: s.dischargePlanHeader !== undefined ? s.dischargePlanHeader :
           'Discharge and Follow-Up Plan',
 
-        dischargePlanText: s.dischargePlanText !== undefined ? s.dischargePlanText :
-          `Following completion of the planned ${dbTotalEncounters}-encounter course, the patient was discharged${dbDischargeDate ? ` on ${dbDischargeDate}` : ''}. ${dbPronoun} was advised to continue the coping strategies developed during treatment, seek appropriate medical follow-up for ${dbPainAreas}, and obtain additional behavioral-health care if trauma-related symptoms recur, worsen, or significantly interfere with daily functioning or safety. Emergency assistance should be sought for any acute psychiatric or safety crisis.`,
+        dischargePlanText: s.dischargePlanText !== undefined ? s.dischargePlanText : '',
 
-        providerSignature: s.providerSignature !== undefined ? s.providerSignature : dbProvider,
-        electronicSignatureText: s.electronicSignatureText !== undefined ? s.electronicSignatureText : 'ELECTRONICALLY SIGNED',
-        signatureDate: s.signatureDate !== undefined ? s.signatureDate : dbSigDate,
+        providerSignature: s.providerSignature !== undefined ? s.providerSignature : '',
+        electronicSignatureText: s.electronicSignatureText !== undefined ? s.electronicSignatureText : '',
+        signatureDate: s.signatureDate !== undefined ? s.signatureDate : '',
       });
     }
   }, [packetData?.id, packetData?._id, packetData?.patientName, blankMode]);

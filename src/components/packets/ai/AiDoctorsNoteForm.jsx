@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
+import { apiCaseService } from '../../../services/api/apiCaseService';
+import { useUIStore } from '../../../store/uiStore';
 
 export const AiDoctorsNoteForm = ({ 
   readOnly = false, 
@@ -12,7 +14,7 @@ export const AiDoctorsNoteForm = ({
   const patientNameVal = !packetData ? '' : (packetData.patientName || `${packetData.patient?.firstName || ''} ${packetData.patient?.lastName || ''}`.trim());
   const dos = new Date().toLocaleDateString();
 
-  const defaultSignature = activeSignature || (reviewer ? (reviewer.startsWith('Dr.') ? reviewer : `Dr. ${reviewer}`) : 'Dr. Segun Adeoye, DC / MD');
+  const defaultSignature = activeSignature || reviewer || '';
   const signatureVal = packetData?.clinicalDocStorage?.[docKey]?.attendingSignature || defaultSignature;
   const dateVal = packetData?.clinicalDocStorage?.[docKey]?.signatureDate || dos;
 
@@ -131,16 +133,14 @@ export const AiDoctorsNoteForm = ({
                 <button 
                   type="button"
                   className="text-[10px] font-medium text-slate-400 hover:text-teal-600 underline cursor-pointer transition opacity-0 group-hover:opacity-100 focus:opacity-100"
-                  onClick={() => {
-                    if (window.confirm('Set this section to "Not Documented"?')) {
-                       import('../../../services/api/apiCaseService').then(({ apiCaseService }) => {
-                         const currentStorage = packetData?.clinicalDocStorage || {};
-                         const docNamespace = currentStorage[docKey] || {};
-                         const updatedDoc = { ...docNamespace, [sec.id]: 'Information not documented in selected records.' };
-                         const updatedStorage = { ...currentStorage, [docKey]: updatedDoc };
-                         apiCaseService.updateCase(packetData?.id, { clinicalDocStorage: updatedStorage });
-                         window.location.reload();
-                       });
+                  onClick={async () => {
+                    if (!window.confirm('Set this section to "Not Documented"?')) return;
+                    try {
+                      await apiCaseService.updateCase(packetData.id, {
+                        clinicalDocStorage: { [docKey]: { [sec.id]: 'Information not documented in selected records.' } }
+                      });
+                    } catch (err) {
+                      useUIStore.getState().addToast(`Not saved: ${err.message}`, 'error');
                     }
                   }}
                 >

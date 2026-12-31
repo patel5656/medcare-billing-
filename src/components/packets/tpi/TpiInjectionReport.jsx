@@ -1,3 +1,4 @@
+import { runDraft } from '../../../utils/aiDraft';
 import React from 'react';
 import fmLogo from '../../../assets/fm-logo.jpeg';
 import { EditableClinicalField } from '../EditableClinicalField';
@@ -23,26 +24,8 @@ export const TpiInjectionReport = ({
   const getField = (key, fallback = '') => (blankMode ? '' : (storage[key] !== undefined ? storage[key] : fallback));
 
   const handleAutoDraftAi = async () => {
-    const injuryAreas = Array.isArray(packetData?.selectedInjuryAreas) && packetData.selectedInjuryAreas.length > 0
-      ? packetData.selectedInjuryAreas.join(', ')
-      : 'cervical and lumbar paraspinal musculature';
-    const accidentDate = packetData?.accidentDate || packetData?.dateOfAccident || '';
-    const draftFields = {
-      medicalNecessity: `Patient presents with persistent myofascial pain and palpable trigger points involving ${injuryAreas}${accidentDate ? ` following motor vehicle accident on ${accidentDate}` : ''}. Symptoms have persisted despite conservative care, causing functional limitations in daily activities.`,
-      mriReview: 'Pre-treatment MRI was reviewed prior to the procedure. Findings correlate with localized myofascial pain syndrome and paraspinal muscle spasm without acute surgical contraindications.',
-      medicationDosage: 'Lidocaine 1% (2 mL) + Kenalog 40 mg',
-      side: 'Bilateral',
-      injectionCount: '4',
-      injectionSites: injuryAreas,
-      toleranceAndFollowUp: 'Patient tolerated the procedure well with no immediate adverse reactions. Immediate reduction in localized tenderness noted. Follow-up scheduled to reassess pain relief and functional mobility.',
-    };
-    if (typeof packetData?.onUpdateClinicalDoc === 'function') {
-      packetData.onUpdateClinicalDoc('TPI_REPORT', { ...storage, ...draftFields });
-    } else if (packetData?.clinicalDocStorage) {
-      packetData.clinicalDocStorage['TPI_REPORT'] = { ...storage, ...draftFields };
-    }
-    window.dispatchEvent(new CustomEvent('clinicalDocUpdated', { detail: { docKey: 'TPI_REPORT', data: draftFields } }));
-    setTick((t) => t + 1);
+    const saved = await runDraft({ packetData, type: 'TPI_REPORT', docKey: 'TPI_REPORT' });
+    if (saved) setTick((t) => t + 1);
   };
 
   return (

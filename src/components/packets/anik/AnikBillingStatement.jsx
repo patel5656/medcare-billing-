@@ -70,8 +70,8 @@ export const AnikBillingStatement = ({
   const providerPhone = bill?.providerPhone || provContact.phone || '346-338-7020';
   const providerCell = provContact.cell || '';
   const providerFax = provContact.fax || '';
-  const providerTaxId = bill?.providerTaxId || provIdentifiers.taxId || '42-4352376';
-  const providerNpi = bill?.providerNpi || provIdentifiers.npi || '1932847562';
+  const providerTaxId = bill?.providerTaxId || provIdentifiers.taxId || '';
+  const providerNpi = bill?.providerNpi || provIdentifiers.npi || '';
 
   // Extract raw service lines from DB
   const rawLines = bill?.serviceLines || bill?.lineItems || bill?.items || [];

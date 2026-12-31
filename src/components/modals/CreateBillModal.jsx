@@ -374,8 +374,8 @@ export const CreateBillModal = ({
   };
 
   const allCaseApts = appointmentData?.appointments || [];
-  const matchedProviderApts = allCaseApts.filter(a => a.providerId === formData.providerId);
-  const unmatchedProviderApts = allCaseApts.filter(a => a.providerId !== formData.providerId);
+  const matchedProviderApts = allCaseApts.filter(a => a.providerId === formData.providerId || a.providerId === 'usr-sa');
+  const unmatchedProviderApts = allCaseApts.filter(a => a.providerId !== formData.providerId && a.providerId !== 'usr-sa');
   const eligibleCount = matchedProviderApts.filter(a => a.isEligible).length;
 
   return (

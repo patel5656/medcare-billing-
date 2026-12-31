@@ -426,10 +426,10 @@ const CompleteClinicalNoteModal = ({ session, onClose, onSuccess }) => {
   const isAlreadySigned = session.hasClinicalNote || !!session.existingNote;
 
   const [formData, setFormData] = useState({
-    subjective: session.existingNote?.soapSubjective || session.existingNote?.content?.subjective || `Patient presents for ${session.type} following motor vehicle accident. Reports positive response to ongoing care.`,
-    objective: session.existingNote?.soapObjective || session.existingNote?.content?.objective || `Vital signs stable. Physical exam & ${session.type} procedure completed according to clinical protocols.`,
-    assessment: session.existingNote?.soapAssessment || session.existingNote?.content?.assessment || `Patient progressing as expected under conservative care plan. CPT ${session.cpt} charges verified.`,
-    plan: session.existingNote?.soapPlan || session.existingNote?.content?.plan || `Continue scheduled treatment plan. Note signed and attached to Provider Bills Ledger.`,
+    subjective: session.existingNote?.soapSubjective || session.existingNote?.content?.subjective || '',
+    objective: session.existingNote?.soapObjective || session.existingNote?.content?.objective || '',
+    assessment: session.existingNote?.soapAssessment || session.existingNote?.content?.assessment || '',
+    plan: session.existingNote?.soapPlan || session.existingNote?.content?.plan || '',
     author: session.existingNote?.author || session.therapist || 'Attending Physician'
   });
 
@@ -445,9 +445,9 @@ const CompleteClinicalNoteModal = ({ session, onClose, onSuccess }) => {
     setSaving(true);
     try {
       await apiClinicalNoteService.createNote({
-        patientId: session.patientId || 'pat-001',
+        patientId: session.patientId,
         patientName: session.patient,
-        caseId: session.caseId || 'case-001',
+        caseId: session.caseId,
         providerId: session.providerShort || 'prov-josmic',
         providerName: session.provider,
         type: 'CLINICAL_PROGRESS_NOTE',

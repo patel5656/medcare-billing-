@@ -248,43 +248,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
         if (isDoctor) {
           setBill(null);
           setCmsClaims([]);
-        } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tecar-proc-${i + 1}`,
-              title: `FM TECAR Procedure Log (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `dav-proc-${i + 1}`,
-              title: `Shockwave Procedure Form (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tpi-proc-${i + 1}`,
-              title: `FM Trigger Point Procedure (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else {
+        } else {
           const res = await apiBillingService.getFourBillsByCase(caseIdentifier).catch(() => null);
           
           let providerBill = res?.allBills?.find(b => matchesProviderFilter(b.providerId, b.providerName, providerId));
@@ -311,43 +275,7 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             };
             const claims = mapBillToCms1500Claims(providerBill, effectiveCase, providerConfig);
             setCmsClaims(claims);
-          } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tecar-proc-${i + 1}`,
-              title: `FM TECAR Procedure Log (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `dav-proc-${i + 1}`,
-              title: `Shockwave Procedure Form (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tpi-proc-${i + 1}`,
-              title: `FM Trigger Point Procedure (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else {
+          } else {
             setBill(null);
             setCmsClaims([]);
           }
@@ -363,82 +291,10 @@ export const UnifiedPacketViewer = ({ providerId = 'prov-anik', initialBlank = f
             const cNotes = effectiveCase.clinicalNotes.filter(n => n.providerId === providerId || providerId === 'prov-counselor');
             if (cNotes.length > 0) {
               setLatestNote(cNotes[0].content || cNotes[0]);
-            } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tecar-proc-${i + 1}`,
-              title: `FM TECAR Procedure Log (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `dav-proc-${i + 1}`,
-              title: `Shockwave Procedure Form (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tpi-proc-${i + 1}`,
-              title: `FM Trigger Point Procedure (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else {
+            } else {
               setLatestNote(null);
             }
-          } else if (p.type === 'PROCEDURE' && p.componentKey === 'TecarProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tecar-proc-${i + 1}`,
-              title: `FM TECAR Procedure Log (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'DavEswtProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `dav-proc-${i + 1}`,
-              title: `Shockwave Procedure Form (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else if (p.type === 'PROCEDURE' && p.componentKey === 'TpiProcedureForm') {
-        if (!insertedAnikProc) {
-          insertedAnikProc = true;
-          for (let i = 0; i < claimCount; i++) {
-            result.push({
-              ...p,
-              id: `tpi-proc-${i + 1}`,
-              title: `FM Trigger Point Procedure (Session ${i + 1})`,
-              pageIndex: i,
-            });
-          }
-        }
-      } else {
+          } else {
             setLatestNote(null);
           }
         } catch (e) {

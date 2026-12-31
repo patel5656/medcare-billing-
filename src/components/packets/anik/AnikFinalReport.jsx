@@ -7,7 +7,10 @@ import { DoctorSignatureSection } from '../common/DoctorSignatureSection';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
 import { apiClinicalNoteService } from '../../../services/api/apiClinicalNoteService';
 import { apiCaseService } from '../../../services/api/apiCaseService';
+import { parseDoctorNoteDraft } from '../../../utils/parseDoctorNoteDraft';
 import { useUIStore } from '../../../store/uiStore';
+
+const NOT_DOCUMENTED = 'Information not documented in selected records.';
 
 export const AnikFinalReport = ({ 
   reportPage = 1, 
@@ -95,40 +98,43 @@ export const AnikFinalReport = ({
   const handleAutoDraftAi = async () => {
     if (!packetData || !packetData.id) return;
     
+    // Send only real records; earlier auto-drafts are not evidence
+    const { AI_DOCTORS_NOTE, ANIK_NARRATIVE, ANIK_FINAL, ...records } = packetData.clinicalDocStorage || {};
     const inputData = {
       patientName,
-      dos: dischargeDate || new Date().toLocaleDateString(),
+      dos: dischargeDate,
       accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Cervical/lumbar sprain following collision',
-      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical Spine, Lumbar Spine',
-      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
-      compiledDocumentation: `DISCHARGE EVALUATION: Class IV Laser Therapy Final Discharge Report.
-Total Sessions Completed: ${totalSessionsText || '12 sessions'}.
-Discharge Date: ${dischargeDate || 'Current'}.
-Patient presents following collision on ${packetData.accidentDate || 'recent date'}.
-Outcome Status: ${outcomeText || 'MMI reached with functional improvement'}.
-Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCodes.join(', ') : 'M54.50, M54.2'}.`
+      accidentType: packetData.accidentType || '',
+      complaints: packetData.chiefComplaint || packetData.painDescription || '',
+      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || '',
+      diagnosisCodes: packetData.diagnosisCodes || [],
+      context: {
+        ...records,
+        DISCHARGE_DETAILS: {
+          totalSessions: totalSessionsText,
+          dischargeDate,
+          outcome: outcomeText
+        }
+      }
     };
 
-    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
-    let parsed = {};
+    let res;
+    let parsed;
     try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = { chiefComplaint: text };
-    } catch (e) {
-      parsed = { chiefComplaint: res.draftText };
+      res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
+      parsed = parseDoctorNoteDraft(res);
+    } catch (err) {
+      if (addToast) addToast(err.message || 'Failed to generate AI draft', 'error');
+      return;
     }
 
     const newFinal = {
       ...(packetData.clinicalDocStorage?.ANIK_FINAL || {}),
-      treatmentSummary: parsed.treatmentsAdministered || `Completed documented course of Class IV Laser Therapy (${totalSessionsText || 'prescribed sessions'}) targeting cervical and lumbar regions.`,
-      reexamFindings: parsed.objectiveFindings || 'Re-examination demonstrates clinically significant restoration of cervical and lumbar active range of motion, resolution of acute spasm, and reduced localized tenderness.',
-      dischargeImpression: parsed.clinicalAssessment || 'Maximum Medical Improvement (MMI) achieved with respect to acute musculoskeletal injury. No permanent neurological impairment identified.',
-      homeExerciseProgram: parsed.treatmentPlan || 'Instructed on continuing home exercise program (HEP) including cervical range of motion, isometric strengthening, and core stabilizing exercises.',
-      clinicalSignOff: parsed.followUp || 'Patient discharged from active laser care. Instructed to follow up as needed if exacerbation occurs.'
+      treatmentSummary: parsed.treatmentsAdministered,
+      reexamFindings: parsed.objectiveFindings,
+      dischargeImpression: parsed.clinicalAssessment,
+      homeExerciseProgram: parsed.treatmentPlan,
+      clinicalSignOff: parsed.followUp
     };
 
     const currentStorage = packetData.clinicalDocStorage || {};
@@ -137,10 +143,10 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
       ANIK_FINAL: newFinal
     };
 
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
+    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: { ANIK_FINAL: newFinal } });
     packetData.clinicalDocStorage = updatedStorage;
 
-    if (addToast) addToast("AI Discharge Report generated successfully!", "success");
+    if (addToast) addToast(res.warning || "AI Discharge Report generated successfully!", res.warning ? "warning" : "success");
     setLocalVersion(v => v + 1);
   };
 
@@ -152,8 +158,7 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
     if (packetData.treatmentSummary || packetData.summaryOfTreatment || packetData.finalReport?.treatmentSummary || packetData.dischargeSummary || packetData.completedTreatmentSummary) {
       return packetData.treatmentSummary || packetData.summaryOfTreatment || packetData.finalReport?.treatmentSummary || packetData.dischargeSummary || packetData.completedTreatmentSummary;
     }
-    const sessions = totalSessionsText || 'prescribed course of 12 clinical sessions';
-    return `The patient has completed a comprehensive, prescribed course of High-Intensity Class IV Deep Tissue Laser Therapy (HILT) consisting of ${sessions}. Throughout the therapeutic regimen, treatment was administered utilizing therapeutic dual-wavelength Class IV laser technology (800nm, 10.5W output, average 900 seconds per treatment zone), delivering deep-tissue photobiomodulation to the cervical, thoracic, and lumbar paraspinal musculature.\n\nEach session was paired with certified protective optical eyewear (CPT 10001) and supplemented with adjunctive manual soft-tissue mobilization (CPT 97124). Treatment was consistently well-tolerated with zero documented adverse events, burns, or procedural complications. Cumulative therapeutic energy successfully stimulated soft-tissue regeneration, attenuated local chronic inflammatory mediators, and broke the cycle of reactive muscular splinting.`;
+    return NOT_DOCUMENTED;
   };
   const treatmentSummaryText = getTreatmentSummaryText();
 
@@ -165,7 +170,7 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
     if (packetData.reexaminationFindings || packetData.objectiveReexamFindings || packetData.finalReport?.reexaminationFindings || packetData.finalReport?.objectiveFindings || packetData.dischargeExamFindings) {
       return packetData.reexaminationFindings || packetData.objectiveReexamFindings || packetData.finalReport?.reexaminationFindings || packetData.finalReport?.objectiveFindings || packetData.dischargeExamFindings;
     }
-    return `FINAL OBJECTIVE RE-EXAMINATION:\n- Palpation: Demonstrates marked clinical improvement with substantial resolution of acute myofascial trigger points in the bilateral trapezius, levator scapulae, and lumbar paraspinals. Soft tissues exhibit improved elasticity, compliance, and significant reduction in localized hypertonicity.\n- Range of Motion (ROM): Cervical spine active range of motion is restored to 90-95% of expected physiological normal in all anatomical planes (flexion, extension, bilateral lateral flexion, and rotation) with only minimal stiffness at extreme terminal limits. Lumbar spine range of motion demonstrates 90% recovery with absence of sharp mechanical catching.\n- Neurological Re-Assessment: Motor strength remains 5/5 bilaterally in upper and lower extremities. Sensory perception is intact and symmetrical throughout all dermatomes. Deep tendon reflexes remain 2+ and symmetrical. Straight Leg Raise is negative bilaterally.\n- Pain Severity (VAS): The patient's reported pain rating has significantly decreased from an initial baseline of 7-8/10 down to 1-2/10 (mild, intermittent tightness only).`;
+    return NOT_DOCUMENTED;
   };
   const reexamFindingsText = getReexamFindingsText();
 
@@ -180,7 +185,7 @@ Diagnoses: ${Array.isArray(packetData.diagnosisCodes) ? packetData.diagnosisCode
     if (packetData.finalReport?.dischargeImpression || packetData.finalReport?.permanentImpairment) {
       return [packetData.finalReport?.dischargeImpression, packetData.finalReport?.permanentImpairment].filter(Boolean).join(' ');
     }
-    return `DISCHARGE IMPRESSION & PERMANENT IMPAIRMENT:\n1. Resolved Acute Cervical Sprain/Strain (ICD-10 S13.4XXD) with restored mobility and minimal residual tightness.\n2. Resolved Acute Lumbar Sprain/Strain (ICD-10 S33.5XXD) with stabilized paraspinal musculature.\n3. Stable Myofascial Pain Syndrome (ICD-10 M79.1) demonstrating clinically successful response to Class IV photobiomodulation.\n\nMAXIMUM MEDICAL IMPROVEMENT (MMI):\nThe patient has achieved Maximum Medical Improvement (MMI) with respect to the acute traumatic musculoskeletal injuries sustained in the motor vehicle accident. Further intensive formal laser therapy is no longer required at this time as acute clinical stabilization has been reached. In accordance with AMA Guidelines for Evaluation of Permanent Impairment, the patient demonstrates no permanent sensory loss, radiculopathy, or focal motor deficits, resulting in 0% permanent whole-person impairment.`;
+    return NOT_DOCUMENTED;
   };
   const dischargeImpressionText = getDischargeImpressionText();
 

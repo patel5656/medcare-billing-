@@ -4,6 +4,7 @@ import { apiClinicalNoteService } from '../../services/api/apiClinicalNoteServic
 import { apiPatientService } from '../../services/api/apiPatientService';
 import { apiCaseService } from '../../services/api/apiCaseService';
 import { useAuthStore } from '../../store/authStore';
+import { NoteContentView } from '../../components/clinical/NoteContentView';
 import { useUIStore } from '../../store/uiStore';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, PenTool, Lock, CheckCircle2, FileText, AlertTriangle, PlusCircle, Save, Stethoscope, DollarSign, Layers, ShieldCheck, Trash2 } from 'lucide-react';
@@ -46,8 +47,8 @@ export const ClinicalNoteEditorPage = () => {
   // Signature Modal States
   const [signatureType, setSignatureType] = useState('draw'); // 'draw' | 'type'
   const [signatureText, setSignatureText] = useState('');
-  const [signerLicense, setSignerLicense] = useState('TX-MD-88219');
-  const [signAttestation, setSignAttestation] = useState(true);
+  const [signerLicense, setSignerLicense] = useState('');
+  const [signAttestation, setSignAttestation] = useState(false);
   const canvasRef = React.useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -56,16 +57,16 @@ export const ClinicalNoteEditorPage = () => {
   const [formData, setFormData] = useState({
     title: 'Comprehensive Pain Evaluation & Treatment Plan',
     providerName: 'FM Health and Wellness Center',
-    patientId: queryPatientId || 'pat-001',
+    patientId: queryPatientId || '',
     patientName: '',
-    caseId: queryCaseId || 'CASE-2025-1227',
+    caseId: queryCaseId || '',
     date: new Date().toISOString().split('T')[0],
-    chiefComplaint: 'Neck, lower back and shoulder stiffness following motor vehicle accident',
-    subjective: 'Patient reports persistent 7/10 pain with radiculopathy into right upper extremity after rear-end collision.',
-    objective: 'Cervical spine tenderness at C4-C6, restricted ROM. Positive Spurling test. Lumbar paraspinal spasms noted.',
-    assessment: '1. Cervicalgia (M54.2)\n2. Lumbar Sprain (S39.012A)\n3. Post-Traumatic Myofascial Pain Syndrome',
-    plan: 'Initiate 4-week multi-modality protocol: FM Health pain management, Shockwave (ESWT) 2x/wk, FM Laser therapy 2x/wk, and counselor supportive session.',
-    cptCodes: '99204, 0101T, 97039'
+    chiefComplaint: '',
+    subjective: '',
+    objective: '',
+    assessment: '',
+    plan: '',
+    cptCodes: ''
   });
 
   const { currentUser } = useAuthStore();
@@ -222,10 +223,10 @@ export const ClinicalNoteEditorPage = () => {
       if (signatureType === 'draw' && canvasRef.current && hasDrawn) {
         sigData = canvasRef.current.toDataURL('image/png');
       } else {
-        sigData = `DIGITAL_SIG:${signatureText || currentUser?.name || 'Dr. Segun Adeoye'}:${Date.now()}`;
+        sigData = `DIGITAL_SIG:${signatureText || currentUser?.name || ''}:${Date.now()}`;
       }
 
-      const signer = signatureText.trim() || currentUser?.name || 'Dr. Segun Adeoye, MD';
+      const signer = signatureText.trim() || currentUser?.name || '';
 
       const updated = await apiClinicalNoteService.signNote(
         note.id,
@@ -428,7 +429,7 @@ export const ClinicalNoteEditorPage = () => {
         </button>
 
         {/* Connected Workflow Action Links */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {note.patientId && (
             <button
               onClick={() => navigate(`/patients/${note.patientId}/profile`)}
@@ -451,8 +452,8 @@ export const ClinicalNoteEditorPage = () => {
       {/* Header Banner */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-extrabold text-slate-900">{note.title}</h1>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-xl font-extrabold text-slate-900 break-words">{note.title}</h1>
             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
               isSigned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
             }`}>
@@ -464,7 +465,7 @@ export const ClinicalNoteEditorPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap md:shrink-0">
           {!isSigned ? (
             <button
               onClick={() => setSignatureModalOpen(true)}
@@ -495,18 +496,7 @@ export const ClinicalNoteEditorPage = () => {
         <div className="space-y-3">
           <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Clinical Assessment Narrative</h2>
 
-          {typeof note.content === 'string' ? (
-            <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{note.content}</p>
-          ) : (
-            <div className="space-y-3 text-xs">
-              {Object.entries(note.content || {}).map(([key, val]) => (
-                <div key={key} className="p-3.5 bg-slate-50/70 rounded-xl border border-slate-200">
-                  <span className="font-bold text-teal-800 uppercase tracking-wider text-[10px] block mb-1">{key}</span>
-                  <span className="text-slate-800 font-medium whitespace-pre-wrap">{Array.isArray(val) ? val.join(', ') : typeof val === 'object' ? JSON.stringify(val) : String(val)}</span>
-                </div>
-              ))}
-            </div>
-          )}
+          <NoteContentView content={note.content} />
         </div>
 
         {/* Digital Signature Block */}

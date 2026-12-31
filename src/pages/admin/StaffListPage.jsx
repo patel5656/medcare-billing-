@@ -287,7 +287,7 @@ export const StaffListPage = () => {
                   <option value="Super Admin">Super Admin</option>
                   <option value="Doctor">Doctor</option>
                   <option value="Therapist">Counselor</option>
-                  <option value="Counselor">Counselor</option>
+                  {/* <option value="Counselor">Counselor</option> */}
                   <option value="Billing Staff">Billing Staff</option>
                   <option value="Receptionist">Receptionist</option>
                 </select>

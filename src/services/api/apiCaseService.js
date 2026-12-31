@@ -3,6 +3,9 @@ import { API_BASE_URL } from '../../config/api';
 const API_BASE = API_BASE_URL;
 
 
+// Lets screens show save status and refresh their copy of a case
+const emitSave = (detail) => window.dispatchEvent(new CustomEvent('case-save', { detail }));
+
 export const apiCaseService = {
   async getCases(filters = {}) {
     const params = new URLSearchParams();
@@ -41,16 +44,24 @@ export const apiCaseService = {
   },
 
   async updateCase(id, payload) {
-    const res = await fetch(`${API_BASE}/cases/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to update case.');
+    emitSave({ id, status: 'saving' });
+    try {
+      const res = await fetch(`${API_BASE}/cases/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to update case.');
+      }
+      const updated = await res.json();
+      emitSave({ id, status: 'saved', case: updated });
+      return updated;
+    } catch (err) {
+      emitSave({ id, status: 'failed' });
+      throw err;
     }
-    return res.json();
   },
 
   async deleteCase(id) {

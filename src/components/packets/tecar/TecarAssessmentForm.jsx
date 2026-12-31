@@ -1,4 +1,5 @@
 // src/components/packets/tecar/TecarAssessmentForm.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { AiAutoDraftToolbar } from '../common/AiAutoDraftToolbar';
@@ -118,44 +119,16 @@ export const TecarAssessmentForm = ({ readOnly = false, blankMode = false, packe
   const treatmentPlanText = blankMode || !packetData ? '' : (storage.treatmentPlan || packetData.tecarTreatmentPlan || packetData.treatmentPlan || packetData.plan || '');
 
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-    const inputData = {
-      patientName: patientNameVal,
-      dos: evalDateVal || new Date().toLocaleDateString(),
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Musculoskeletal pain and tissue restriction',
-      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical Spine, Lumbar Spine',
-      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
-      compiledDocumentation: `FM TECAR THERAPY ASSESSMENT (Capacitive & Resistive Energy Transfer).
-Patient: ${patientNameVal}. Eval Date: ${evalDateVal || 'Current'}.
-Pain Score: ${painScore !== null ? painScore : 'Not recorded'}/10.`
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = { chiefComplaint: text };
-    } catch (e) {
-      parsed = { chiefComplaint: res.draftText };
-    }
-
-    const newAssessment = {
-      ...(packetData.clinicalDocStorage?.TECAR_ASSESSMENT || {}),
-      painLocationQuality: parsed.chiefComplaint || 'Localized aching and myofascial tightness in affected cervical/lumbar musculature, aggravated by movement.',
-      palpationRom: parsed.objectiveFindings || 'Palpation reveals hypertonicity, localized edema, and myofascial trigger points with restricted active range of motion.',
-      treatmentPlan: parsed.treatmentPlan || 'Initiate Capacitive (CET) and Resistive (RET) TECAR therapy targeting deep and superficial tissue layers to reduce spasm and improve perfusion.'
-    };
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = { ...currentStorage, TECAR_ASSESSMENT: newAssessment };
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-    if (addToast) addToast('AI TECAR Assessment generated successfully!', 'success');
-    setLocalVersion(v => v + 1);
+    const saved = await runDraft({
+      packetData, type: 'DOCTOR_NOTE', docKey: 'TECAR_ASSESSMENT',
+      extra: { dos: evalDateVal || '', painScore: painScore ?? '' },
+      map: (d) => ({
+        painLocationQuality: d.chiefComplaint,
+        palpationRom: d.objectiveFindings,
+        treatmentPlan: d.treatmentPlan
+      })
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   return (

@@ -28,29 +28,23 @@ export const CounselorDiagnosticImpressionForm = ({ blankMode = false, packetDat
   const [formData, setFormData] = useState({
     diagnosesHeader: storage.diagnosesHeader !== undefined ? storage.diagnosesHeader : dbDiagnosesHeader,
 
-    diagnosticImpressionText: storage.diagnosticImpressionText !== undefined ? storage.diagnosticImpressionText :
-      `The clinical presentation included trauma-related intrusion, avoidance, heightened arousal, sleep disturbance, travel-related anxiety, and functional distress following the ${(dbAccidentType).toLowerCase()}. The diagnostic impressions documented for this course of care were ${dbDxSummary}.`,
+    diagnosticImpressionText: storage.diagnosticImpressionText !== undefined ? storage.diagnosticImpressionText : '',
 
-    treatmentObjectivesText: storage.treatmentObjectivesText !== undefined ? storage.treatmentObjectivesText :
-      `Treatment goals focused on reducing trauma-related distress, identifying triggers associated with the collision, improving sleep and concentration, and strengthening coping skills for travel-related anxiety. Sessions also considered the way ${dbPainAreas} affected mood, activity tolerance, and day-to-day functioning.`,
+    treatmentObjectivesText: storage.treatmentObjectivesText !== undefined ? storage.treatmentObjectivesText : '',
 
-    interventionsText1: storage.interventionsText1 !== undefined ? storage.interventionsText1 :
-      'A trauma-informed, supportive approach was used throughout care. Interventions included focused clinical interviewing, psycho education, cognitive-behavioral strategies, grounding exercises, paced breathing, relaxation training, and discussion of practical coping responses for accident reminders, pain-related stress, and vehicle-travel anxiety.',
+    interventionsText1: storage.interventionsText1 !== undefined ? storage.interventionsText1 : '',
 
-    interventionsText2: storage.interventionsText2 !== undefined ? storage.interventionsText2 :
-      'Treatment addressed intrusive recollections, hyper arousal, avoidance, sleep disruption, concentration difficulty, and fear associated with vehicle travel. The patient was also encouraged to observe how physical discomfort affected stress levels and to use appropriate behavioral coping strategies while continuing medical follow-up for physical complaints as indicated.',
+    interventionsText2: storage.interventionsText2 !== undefined ? storage.interventionsText2 : '',
 
-    modality1: storage.modality1 !== undefined ? storage.modality1 : 'Supportive psychotherapy using a trauma-informed approach Cognitive',
-    modality2: storage.modality2 !== undefined ? storage.modality2 : 'Behavioral Therapy interventions and cognitive restructuring',
-    modality3: storage.modality3 !== undefined ? storage.modality3 : 'Psycho education regarding trauma-related stress, mood, sleep, concentration, and avoidance,',
-    modality4: storage.modality4 !== undefined ? storage.modality4 : 'controlled-breathing exercises, relaxation training, grounding, and guided imagery',
-    modality5: storage.modality5 !== undefined ? storage.modality5 : 'Sleep-hygiene education, anxiety-management skills, and behavioral activation',
+    modality1: storage.modality1 !== undefined ? storage.modality1 : '',
+    modality2: storage.modality2 !== undefined ? storage.modality2 : '',
+    modality3: storage.modality3 !== undefined ? storage.modality3 : '',
+    modality4: storage.modality4 !== undefined ? storage.modality4 : '',
+    modality5: storage.modality5 !== undefined ? storage.modality5 : '',
 
-    medicationDisclaimer: storage.medicationDisclaimer !== undefined ? storage.medicationDisclaimer :
-      'No medication was prescribed or managed during this course of treatment.',
+    medicationDisclaimer: storage.medicationDisclaimer !== undefined ? storage.medicationDisclaimer : '',
 
-    mentalStatusText: storage.mentalStatusText !== undefined ? storage.mentalStatusText :
-      'Mental-status and safety screening were incorporated into the encounters as clinically indicated. Attention was given to appearance and behavior, orientation, speech, mood and affect, thought organization, perception, concentration, memory, insight, judgment, and risk concerns. Care remained directed toward trauma-related symptoms and restoration of daily functioning.',
+    mentalStatusText: storage.mentalStatusText !== undefined ? storage.mentalStatusText : '',
   });
 
   useEffect(() => {
@@ -61,29 +55,23 @@ export const CounselorDiagnosticImpressionForm = ({ blankMode = false, packetDat
       setFormData({
         diagnosesHeader: s.diagnosesHeader !== undefined ? s.diagnosesHeader : currentDx,
 
-        diagnosticImpressionText: s.diagnosticImpressionText !== undefined ? s.diagnosticImpressionText :
-          `The clinical presentation included trauma-related intrusion, avoidance, heightened arousal, sleep disturbance, travel-related anxiety, and functional distress following the ${(dbAccidentType).toLowerCase()}. The diagnostic impressions documented for this course of care were ${currentSummary}.`,
+        diagnosticImpressionText: s.diagnosticImpressionText !== undefined ? s.diagnosticImpressionText : '',
 
-        treatmentObjectivesText: s.treatmentObjectivesText !== undefined ? s.treatmentObjectivesText :
-          `Treatment goals focused on reducing trauma-related distress, identifying triggers associated with the collision, improving sleep and concentration, and strengthening coping skills for travel-related anxiety. Sessions also considered the way ${dbPainAreas} affected mood, activity tolerance, and day-to-day functioning.`,
+        treatmentObjectivesText: s.treatmentObjectivesText !== undefined ? s.treatmentObjectivesText : '',
 
-        interventionsText1: s.interventionsText1 !== undefined ? s.interventionsText1 :
-          'A trauma-informed, supportive approach was used throughout care. Interventions included focused clinical interviewing, psycho education, cognitive-behavioral strategies, grounding exercises, paced breathing, relaxation training, and discussion of practical coping responses for accident reminders, pain-related stress, and vehicle-travel anxiety.',
+        interventionsText1: s.interventionsText1 !== undefined ? s.interventionsText1 : '',
 
-        interventionsText2: s.interventionsText2 !== undefined ? s.interventionsText2 :
-          'Treatment addressed intrusive recollections, hyper arousal, avoidance, sleep disruption, concentration difficulty, and fear associated with vehicle travel. The patient was also encouraged to observe how physical discomfort affected stress levels and to use appropriate behavioral coping strategies while continuing medical follow-up for physical complaints as indicated.',
+        interventionsText2: s.interventionsText2 !== undefined ? s.interventionsText2 : '',
 
-        modality1: s.modality1 !== undefined ? s.modality1 : 'Supportive psychotherapy using a trauma-informed approach Cognitive',
-        modality2: s.modality2 !== undefined ? s.modality2 : 'Behavioral Therapy interventions and cognitive restructuring',
-        modality3: s.modality3 !== undefined ? s.modality3 : 'Psycho education regarding trauma-related stress, mood, sleep, concentration, and avoidance,',
-        modality4: s.modality4 !== undefined ? s.modality4 : 'controlled-breathing exercises, relaxation training, grounding, and guided imagery',
-        modality5: s.modality5 !== undefined ? s.modality5 : 'Sleep-hygiene education, anxiety-management skills, and behavioral activation',
+        modality1: s.modality1 !== undefined ? s.modality1 : '',
+        modality2: s.modality2 !== undefined ? s.modality2 : '',
+        modality3: s.modality3 !== undefined ? s.modality3 : '',
+        modality4: s.modality4 !== undefined ? s.modality4 : '',
+        modality5: s.modality5 !== undefined ? s.modality5 : '',
 
-        medicationDisclaimer: s.medicationDisclaimer !== undefined ? s.medicationDisclaimer :
-          'No medication was prescribed or managed during this course of treatment.',
+        medicationDisclaimer: s.medicationDisclaimer !== undefined ? s.medicationDisclaimer : '',
 
-        mentalStatusText: s.mentalStatusText !== undefined ? s.mentalStatusText :
-          'Mental-status and safety screening were incorporated into the encounters as clinically indicated. Attention was given to appearance and behavior, orientation, speech, mood and affect, thought organization, perception, concentration, memory, insight, judgment, and risk concerns. Care remained directed toward trauma-related symptoms and restoration of daily functioning.',
+        mentalStatusText: s.mentalStatusText !== undefined ? s.mentalStatusText : '',
       });
     }
   }, [packetData?.id, packetData?.caseId, packetData?.patientName, blankMode]);

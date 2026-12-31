@@ -31,70 +31,52 @@ export const CounselorCourseOfCareForm = ({ blankMode = false, packetData = null
 
   // Form State
   const [formData, setFormData] = useState({
-    clinicalSummaryText: storage.clinicalSummaryText !== undefined ? storage.clinicalSummaryText :
-      `Clinical interviews reflected post-traumatic symptoms after the ${(dbAccidentType).toLowerCase()}, including intrusive recollections, avoidance, increased vigilance, disturbed sleep, travel-related anxiety, and reduced concentration. The patient additionally reported ${dbPainAreas}. The behavioral-health plan emphasized emotional stabilization, coping-skill development, improved sleep, and reduction of trauma-related avoidance.`,
+    clinicalSummaryText: storage.clinicalSummaryText !== undefined ? storage.clinicalSummaryText : '',
 
-    problem1Header: storage.problem1Header !== undefined ? storage.problem1Header :
-      'Problem1: Trauma-related intrusion, hyper arousal, and travel anxiety',
+    problem1Header: storage.problem1Header !== undefined ? storage.problem1Header : '',
 
-    problem1Text: storage.problem1Text !== undefined ? storage.problem1Text :
-      'Treatment encouraged recognition of trauma cues, present-focused grounding, regulation of physiological arousal, and more balanced appraisals of current safety. Strategies were reviewed for managing distress when accident reminders, headaches, or physical discomfort increased emotional tension.',
+    problem1Text: storage.problem1Text !== undefined ? storage.problem1Text : '',
 
-    problem2Header: storage.problem2Header !== undefined ? storage.problem2Header :
-      'Problem2: Post-Traumatic Stress Disorder and headache-related distress',
+    problem2Header: storage.problem2Header !== undefined ? storage.problem2Header : '',
 
-    problem2Text: storage.problem2Text !== undefined ? storage.problem2Text :
-      'Interventions emphasized trauma psycho education, cognitive restructuring, relaxation, sleep-hygiene strategies, and reduction of avoidant coping. The patient was encouraged to continue appropriate medical evaluation for headaches and musculoskeletal pain while using behavioral strategies to reduce associated emotional distress.',
+    problem2Text: storage.problem2Text !== undefined ? storage.problem2Text : '',
 
-    courseOfCareOverview: storage.courseOfCareOverview !== undefined ? storage.courseOfCareOverview :
-      `The patient completed documented behavioral-health encounters${(dbInitialDate && dbDischargeDate) ? ` between ${dbInitialDate} and ${dbDischargeDate}` : ''}. The course of care included an initial psychiatric diagnostic evaluation without medical services, followed by ${dbTotalSessions || 'documented'} individual psychotherapy sessions of at least 60 minutes. No medication management was billed.`,
+    courseOfCareOverview: storage.courseOfCareOverview !== undefined ? storage.courseOfCareOverview : '',
 
     session1Header: storage.session1Header !== undefined ? storage.session1Header :
-      `${dbInitialDate || 'Initial Assessment'} – Initial psychiatric diagnostic evaluation without medical services`,
+      (dbInitialDate ? `${dbInitialDate} – Initial psychiatric diagnostic evaluation without medical services` : ''),
 
-    session1Text: storage.session1Text !== undefined ? storage.session1Text :
-      `The initial evaluation reviewed the ${(dbAccidentType).toLowerCase()}, trauma-related symptoms, ${dbPainAreas}, sleep disturbance, concentration difficulties, emotional distress, psychosocial stressors, and impact on daily functioning. Psychiatric history, coping abilities, support systems, and safety concerns were also assessed. The patient's emotional response to the accident and adjustment to ongoing physical discomfort were explored. An individualized behavioral health treatment plan was developed to improve coping skills, reduce emotional distress, support healthy sleep and daily functioning, and monitor progress throughout treatment.`,
+    session1Text: storage.session1Text !== undefined ? storage.session1Text : '',
 
-    session2Header: storage.session2Header !== undefined ? storage.session2Header :
-      'Session 2 – Individual psychotherapy, 60 minutes',
+    session2Header: storage.session2Header !== undefined ? storage.session2Header : '',
 
-    session2Text: storage.session2Text !== undefined ? storage.session2Text :
-      'The session focused on identifying primary accident reminders and the relationship between physical discomfort and emotional tension. Psycho education regarding post-traumatic stress responses was provided, and paced breathing and grounding techniques were practiced. Attention was also directed toward sleep hygiene and consistent relaxation routines.',
+    session2Text: storage.session2Text !== undefined ? storage.session2Text : '',
   });
 
   useEffect(() => {
     if (!blankMode) {
       const s = packetData?.clinicalDocStorage?.[docKey] || {};
       setFormData({
-        clinicalSummaryText: s.clinicalSummaryText !== undefined ? s.clinicalSummaryText :
-          `Clinical interviews reflected post-traumatic symptoms after the ${(dbAccidentType).toLowerCase()}, including intrusive recollections, avoidance, increased vigilance, disturbed sleep, travel-related anxiety, and reduced concentration. The patient additionally reported ${dbPainAreas}. The behavioral-health plan emphasized emotional stabilization, coping-skill development, improved sleep, and reduction of trauma-related avoidance.`,
+        clinicalSummaryText: s.clinicalSummaryText !== undefined ? s.clinicalSummaryText : '',
 
-        problem1Header: s.problem1Header !== undefined ? s.problem1Header :
-          'Problem1: Trauma-related intrusion, hyper arousal, and travel anxiety',
+        problem1Header: s.problem1Header !== undefined ? s.problem1Header : '',
 
-        problem1Text: s.problem1Text !== undefined ? s.problem1Text :
-          'Treatment encouraged recognition of trauma cues, present-focused grounding, regulation of physiological arousal, and more balanced appraisals of current safety. Strategies were reviewed for managing distress when accident reminders, headaches, or physical discomfort increased emotional tension.',
+        problem1Text: s.problem1Text !== undefined ? s.problem1Text : '',
 
-        problem2Header: s.problem2Header !== undefined ? s.problem2Header :
-          'Problem2: Post-Traumatic Stress Disorder and headache-related distress',
+        problem2Header: s.problem2Header !== undefined ? s.problem2Header : '',
 
-        problem2Text: s.problem2Text !== undefined ? s.problem2Text :
-          'Interventions emphasized trauma psycho education, cognitive restructuring, relaxation, sleep-hygiene strategies, and reduction of avoidant coping. The patient was encouraged to continue appropriate medical evaluation for headaches and musculoskeletal pain while using behavioral strategies to reduce associated emotional distress.',
+        problem2Text: s.problem2Text !== undefined ? s.problem2Text : '',
 
-        courseOfCareOverview: s.courseOfCareOverview !== undefined ? s.courseOfCareOverview :
-          `The patient completed documented behavioral-health encounters${(dbInitialDate && dbDischargeDate) ? ` between ${dbInitialDate} and ${dbDischargeDate}` : ''}. The course of care included an initial psychiatric diagnostic evaluation without medical services, followed by ${dbTotalSessions || 'documented'} individual psychotherapy sessions of at least 60 minutes. No medication management was billed.`,
+        courseOfCareOverview: s.courseOfCareOverview !== undefined ? s.courseOfCareOverview : '',
 
         session1Header: s.session1Header !== undefined ? s.session1Header :
-          `${dbInitialDate || 'Initial Assessment'} – Initial psychiatric diagnostic evaluation without medical services`,
+          (dbInitialDate ? `${dbInitialDate} – Initial psychiatric diagnostic evaluation without medical services` : ''),
 
-        session1Text: s.session1Text !== undefined ? s.session1Text :
-          `The initial evaluation reviewed the ${(dbAccidentType).toLowerCase()}, trauma-related symptoms, ${dbPainAreas}, sleep disturbance, concentration difficulties, emotional distress, psychosocial stressors, and impact on daily functioning. Psychiatric history, coping abilities, support systems, and safety concerns were also assessed. The patient's emotional response to the accident and adjustment to ongoing physical discomfort were explored. An individualized behavioral health treatment plan was developed to improve coping skills, reduce emotional distress, support healthy sleep and daily functioning, and monitor progress throughout treatment.`,
+        session1Text: s.session1Text !== undefined ? s.session1Text : '',
 
-        session2Header: s.session2Header !== undefined ? s.session2Header :
-          'Session 2 – Individual psychotherapy, 60 minutes',
+        session2Header: s.session2Header !== undefined ? s.session2Header : '',
 
-        session2Text: s.session2Text !== undefined ? s.session2Text :
-          'The session focused on identifying primary accident reminders and the relationship between physical discomfort and emotional tension. Psycho education regarding post-traumatic stress responses was provided, and paced breathing and grounding techniques were practiced. Attention was also directed toward sleep hygiene and consistent relaxation routines.',
+        session2Text: s.session2Text !== undefined ? s.session2Text : '',
       });
     }
   }, [packetData?.id, packetData?.caseId, packetData?.patientName, blankMode]);

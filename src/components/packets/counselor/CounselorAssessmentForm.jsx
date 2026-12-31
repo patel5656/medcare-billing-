@@ -137,8 +137,8 @@ export const CounselorAssessmentForm = ({ blankMode = false, packetData = null }
           <p className="text-slate-600">{npiLicText}</p>
         </div>
         <div className="text-right">
-          <p className="font-cursive italic text-[#722F37] font-bold border-b border-slate-400 pb-1 w-48">{providerName}</p>
-          <p className="text-slate-500 text-[10px]">{providerName ? 'ELECTRONICALLY SIGNED & VERIFIED' : ''}</p>
+          <p className="border-b border-slate-400 pb-1 w-48 h-6"></p>
+          <p className="text-slate-500 text-[10px]">Provider Signature</p>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 // src/components/packets/davs/DavFinalNarrative.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState } from 'react';
 import { EditableClinicalField } from '../EditableClinicalField';
 import { DoctorSignatureSection } from '../common/DoctorSignatureSection';
@@ -78,45 +79,16 @@ export const DavFinalNarrative = ({ reportPage = 1, readOnly = false, blankMode 
   const footerDetails = getFooterDetails();
 
   const handleAutoDraftAi = async () => {
-    if (!packetData || !packetData.id) return;
-    const inputData = {
-      patientName,
-      dos: dischargeDos || new Date().toLocaleDateString(),
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Musculoskeletal pain following collision',
-      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical Spine, Lumbar Spine',
-      diagnosisCodes: packetData.diagnosisCodes || ['M54.50', 'M54.2'],
-      compiledDocumentation: `SHOCKWAVE (ESWT) NARRATIVE DISCHARGE REPORT.
-Total ESWT Sessions: ${eswtSessionsText || 'Completed'}.
-Discharge DOS: ${dischargeDos || 'Current'}.
-Patient presents following collision on ${packetData.accidentDate || 'recent date'}.`
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('DOCTOR_NOTE', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = { chiefComplaint: text };
-    } catch (e) {
-      parsed = { chiefComplaint: res.draftText };
-    }
-
-    const newFinal = {
-      ...(packetData.clinicalDocStorage?.DAVS_FINAL || {}),
-      page1Summary: parsed.treatmentsAdministered || `Completed documented course of Extracorporeal Shockwave Therapy (ESWT) (${eswtSessionsText || 'prescribed sessions'}) targeting affected musculoskeletal regions.`,
-      page2Summary: parsed.objectiveFindings || 'Re-examination demonstrates clinically significant improvement in active range of motion, reduced myofascial trigger point tenderness, and decreased pain intensity.',
-      page3Summary: parsed.clinicalAssessment || 'Maximum Medical Improvement (MMI) achieved with respect to ESWT care. Patient discharged with home exercise program and follow-up instructions.'
-    };
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = { ...currentStorage, DAVS_FINAL: newFinal };
-    await apiCaseService.updateCase(packetData.id, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-    if (addToast) addToast('AI Shockwave Narrative generated successfully!', 'success');
-    setLocalVersion(v => v + 1);
+    const saved = await runDraft({
+      packetData, type: 'DOCTOR_NOTE', docKey: 'DAVS_FINAL',
+      extra: { dos: dischargeDos || '', totalSessions: eswtSessionsText || '' },
+      map: (d) => ({
+        page1Summary: d.treatmentsAdministered,
+        page2Summary: d.objectiveFindings,
+        page3Summary: d.clinicalAssessment
+      })
+    });
+    if (saved) setLocalVersion(v => v + 1);
   };
 
   return (

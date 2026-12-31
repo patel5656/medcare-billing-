@@ -1,4 +1,5 @@
 // src/components/packets/counselor/CounselorSessionNotesPart2Form.jsx
+import { runDraft } from '../../../utils/aiDraft';
 import React, { useState, useEffect } from 'react';
 import { apiCaseService } from '../../../services/api/apiCaseService';
 import { apiClinicalNoteService } from '../../../services/api/apiClinicalNoteService';
@@ -120,51 +121,8 @@ export const CounselorSessionNotesPart2Form = ({ blankMode = false, packetData =
 
   // 1-Click AI Auto-Draft Generator for Psychotherapy Progress Notes Part 2
   const handleAutoDraftAi = async () => {
-    const caseId = packetData?.id || packetData?._id;
-    if (!caseId) return;
-
-    const patientNameVal = packetData.patientName || (packetData.patient ? `${packetData.patient.firstName || ''} ${packetData.patient.lastName || ''}`.trim() : '') || packetData.patient?.name || 'Patient';
-
-    const inputData = {
-      patientName: patientNameVal,
-      accidentDate: packetData.accidentDate || '',
-      accidentType: packetData.accidentType || 'Motor Vehicle Collision',
-      complaints: packetData.chiefComplaint || packetData.painDescription || 'Post-collision passenger distress, driving avoidance, and somatic pain',
-      painLocations: packetData.selectedInjuryAreas || packetData.injuryBodyParts || 'Cervical / Lumbar spine',
-      diagnosisCodes: packetData.diagnosisCodes || ['F43.21', 'F41.1', 'G47.00']
-    };
-
-    const res = await apiClinicalNoteService.generateAiDraft('COUNSELING_SESSION_NOTES_PART2', inputData);
-    let parsed = {};
-    try {
-      const text = res.draftText || '';
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) parsed = JSON.parse(match[0]);
-      else parsed = JSON.parse(text);
-    } catch (e) {
-      parsed = {};
-    }
-
-    const updatedDoc = {
-      ...(packetData.clinicalDocStorage?.[docKey] || {}),
-      session9Text: parsed.session9Text || formData.session9Text || 'Focused on cognitive processing of vulnerability and driving fears. Explored catastrophic assumptions regarding bodily fragility following collision. Somatic pacing and grounded mindfulness practiced to neutralize panic reactivity during passenger transit.',
-      session10Text: parsed.session10Text || formData.session10Text || 'Review of graded in-vivo exposure hierarchy. Patient completed short-distance vehicular travel as a passenger under peak traffic conditions. Diaphragmatic pacing and sensory orientation successfully managed anticipatory spikes.',
-      session11Text: parsed.session11Text || formData.session11Text || 'Addressed chronic pain-related demoralization and cognitive fatigue. Explored activity pacing techniques and mindful somatic acceptance for cervical and lumbar soft-tissue stiffness. Patient demonstrated improved coping self-efficacy.',
-      session12Text: parsed.session12Text || formData.session12Text || 'Review of driving exposure homework. Patient reported operating vehicle independently on local routes with manageable distress. Reinforced cognitive reframing of intrusive catastrophic crash recollections.',
-      session13Text: parsed.session13Text || formData.session13Text || 'Consolidation of exposure gains and emotional regulation. Focused on communication with family and employer regarding functional limitations. Patient reported enhanced mood stability and reduced interpersonal irritability.',
-      session14Text: parsed.session14Text || formData.session14Text || 'Intermediate treatment review and objective symptom inventory reassessment. Documented clinically meaningful decreases in GAD-7 anxiety and PCL-5 trauma scores relative to intake baseline.',
-      session15Text: parsed.session15Text || formData.session15Text || 'Generalization of coping tools to highway driving and adverse weather conditions. Reviewed anticipatory anxiety management protocols and autonomous stress-reduction routines. Patient reported increased confidence.',
-      session16Text: parsed.session16Text || formData.session16Text || 'Preparation for transition to maintenance and discharge phase. Established detailed individualized relapse prevention blueprint, identifying high-risk stressors and emergency stabilization tools.'
-    };
-
-    setFormData(prev => ({ ...prev, ...updatedDoc }));
-
-    const currentStorage = packetData.clinicalDocStorage || {};
-    const updatedStorage = { ...currentStorage, [docKey]: updatedDoc };
-    await apiCaseService.updateCase(caseId, { clinicalDocStorage: updatedStorage });
-    packetData.clinicalDocStorage = updatedStorage;
-
-    if (addToast) addToast("AI Psychotherapy Progress Notes (Sessions 9–17) drafted successfully!", "success");
+    const saved = await runDraft({ packetData, type: 'COUNSELING_SESSION_NOTES_PART2', docKey });
+    if (saved) setFormData(prev => ({ ...prev, ...saved }));
   };
 
   return (
